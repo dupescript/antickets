@@ -1,4 +1,4 @@
-﻿
+
 <?php
 ob_start();
 session_start();
@@ -7,23 +7,14 @@ session_start();
    DATABASE CONNECTION
 ========================= */
 
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db = "user";
-
-$conn = new mysqli($host, $user, $pass, $db);
-
-if ($conn->connect_error) {
-    die("Database connection failed.");
-}
-
-$conn->set_charset("utf8mb4");
+require_once __DIR__ . '/../includes/config.php';
+$conn = antickets_db_connect();
 
 /* =========================
    ADMIN AUTH GUARD
 ========================= */
-require_once __DIR__ . '/admin_guard.php';
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 function e($value) {
     return htmlspecialchars(
@@ -1018,7 +1009,7 @@ a:focus-visible {
 <aside class="sidebar">
 
     <div class="sidebar-logo">
-        <img src="antickets_logo.png" alt="ANTICKETS Logo">
+        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo">
     </div>
 
     <a href="adminaccount.php" class="admin-profile" title="Admin Profile" style="text-decoration:none;color:inherit;">
@@ -1319,7 +1310,7 @@ a:focus-visible {
                     <div class="dropdown-divider"></div>
 
                     <a
-                        href="logout.php"
+                        href="../logout.php"
                         class="admin-menu-link logout-link"
                         onclick="return confirm('Are you sure you want to log out?');"
                     >

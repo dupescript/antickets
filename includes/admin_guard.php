@@ -14,13 +14,15 @@
  * when those legacy fields are retired.
  */
 function require_admin() {
-    // If already known admin, short‑circuit (micro‑optimisation).
-    if (isset($_SESSION['usertype']) && $_SESSION['usertype'] === 'admin') {
+    // If already known admin, short-circuit (micro-optimisation).
+    if (isset($_SESSION['usertype']) && strtolower(trim((string)$_SESSION['usertype'])) === 'admin') {
         return true;
     }
-    // No admin session — redirect.  Preserve the original URL as a query
-    // param so the login page can send the user back after approval.
-    $requested = uri_string() ?: 'homelogin.php';
-    header("Location: homelogin.php?redirect=" . rawurlencode($requested));
-    die;
+    // No admin session — redirect. Preserve the requested page as a query param.
+    $requested = 'admin/' . basename((string)($_SERVER['PHP_SELF'] ?? 'admindashboard.php'));
+    if (!empty($_SERVER['QUERY_STRING'])) {
+        $requested .= '?' . $_SERVER['QUERY_STRING'];
+    }
+    header("Location: ../homelogin.php?redirect=" . rawurlencode($requested));
+    exit();
 }

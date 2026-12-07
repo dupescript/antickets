@@ -2,12 +2,10 @@
 ob_start();
 session_start();
 
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db   = "user";
-
-$conn = new mysqli($host, $user, $pass, $db);
+require_once __DIR__ . '/../includes/config.php';
+$conn = antickets_db_connect();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 $event_id = isset($_GET['id']) ? intval($_GET['id']) : 0;
 
@@ -19,8 +17,9 @@ if ($event_id > 0 && $conn && !$conn->connect_error) {
     $result = $stmt->get_result();
     
     if ($row = $result->fetch_assoc()) {
-        if (!empty($row['image']) && file_exists("uploads/" . $row['image'])) {
-            unlink("uploads/" . $row['image']); // Delete image file
+        $imgPath = !empty($row['image']) ? __DIR__ . '/../uploads/' . basename($row['image']) : '';
+        if ($imgPath !== '' && file_exists($imgPath)) {
+            unlink($imgPath); // Delete image file
         }
     }
     $stmt->close();

@@ -1,3 +1,7 @@
+# --- Local/Production runtime secrets ---
+config.local.php
+includes/config.local.php
+
 # --- OPTIONAL: copy mail_config.example.php to mail_config.php
 # and fill in real Gmail SMTP credentials so the app can send emails.
 # If this file is committed, the repo must be private.

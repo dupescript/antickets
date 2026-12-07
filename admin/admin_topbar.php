@@ -1,5 +1,10 @@
 <?php
 /* Shared admin topbar (bell + admin menu). Needs $conn from the including page. */
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 $tb_h = function ($v) {
     return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
@@ -241,7 +246,7 @@ $tb_return = $_SERVER['REQUEST_URI'] ?? 'admindashboard.php';
 
         <div class="dropdown-divider"></div>
 
-        <a href="logout.php" class="admin-menu-link logout-link"
+        <a href="../logout.php" class="admin-menu-link logout-link"
            onclick="return confirm('Are you sure you want to log out?');">
             <i class="fa-solid fa-right-from-bracket"></i> Log Out
         </a>

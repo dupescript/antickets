@@ -1,11 +1,12 @@
 ﻿<?php
 // Seat selection page for concert (musical) events.
 if (!isset($event, $is_logged_in)) {
-    header('Location: seatselection.php' . (isset($_GET['id']) ? '?id=' . (int)$_GET['id'] : ''));
+    header('Location: ../seatselection.php' . (isset($_GET['id']) ? '?id=' . (int)$_GET['id'] : ''));
     exit;
 }
 
-$db_conn = new mysqli("localhost", "root", "", "user");
+require_once __DIR__ . '/config.php';
+$db_conn = antickets_db_connect();
 
 $all_tiers = [
     'SVIP'               => ['color' => '#7a7a7a'],
@@ -300,7 +301,7 @@ $events_link = 'event.php';
 <body>
 
     <div class="navbar">
-        <a href="<?php echo $home_link; ?>" class="logo"><img src="antickets_logo.png" alt="ANTICKETS"></a>
+        <a href="<?php echo $home_link; ?>" class="logo"><img src="assets/images/antickets_logo.png" alt="ANTICKETS"></a>
         <div class="nav-right">
             <a href="<?php echo $home_link; ?>" class="nav-link">HOME</a>
             <a href="<?php echo $events_link; ?>" class="nav-link">EVENTS</a>
@@ -333,7 +334,7 @@ $events_link = 'event.php';
 
             <div>
                 <div class="map-wrap">
-                    <img src="concert_map_transparent.png" alt="Arena seating map">
+                    <img src="assets/images/concert_map_transparent.png" alt="Arena seating map">
                     <svg viewBox="0 0 645 515" xmlns="http://www.w3.org/2000/svg">
                         <rect class="seat-block" data-type="General Admission" data-section="519" x="8" y="170" width="44" height="92" />
                         <rect class="seat-block" data-type="General Admission" data-section="518" x="8" y="267" width="44" height="64" />

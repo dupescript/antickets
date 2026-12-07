@@ -8,13 +8,8 @@ date_default_timezone_set("Asia/Manila");
    DATABASE CONNECTION
 ========================================= */
 
-$conn = new mysqli("localhost", "root", "", "user");
-
-if ($conn->connect_error) {
-    die("Unable to connect to the database.");
-}
-
-$conn->set_charset("utf8mb4");
+require_once __DIR__ . '/includes/config.php';
+$conn = antickets_db_connect();
 
 /* =========================================
    HELPERS & SESSION
@@ -868,7 +863,7 @@ img {
     <div class="navbar-inner">
 
         <a href="<?php echo $home_page; ?>" class="logo">
-            <img src="antickets_logo.png" alt="ANTICKETS">
+            <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
         </a>
 
         <button
@@ -1047,9 +1042,9 @@ img {
 
                 <div class="map-container">
                     <?php if ($category === 'SPORTS'): ?>
-                        <img src="sports_map.png" alt="Sports Seating Layout" onerror="this.src='price_legend.png'">
+                        <img src="assets/images/sports_map.png" alt="Sports Seating Layout" onerror="this.src='assets/images/price_legend.png'">
                     <?php else: ?>
-                        <img src="concert_map_transparent.png" alt="Concert Seating Layout" onerror="this.src='price_legend.png'">
+                        <img src="assets/images/concert_map_transparent.png" alt="Concert Seating Layout" onerror="this.src='assets/images/price_legend.png'">
                     <?php endif; ?>
                 </div>
 
@@ -1099,7 +1094,7 @@ img {
         <div class="footer-brand">
 
             <a href="<?php echo $home_page; ?>">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <p>

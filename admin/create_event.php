@@ -8,13 +8,8 @@ date_default_timezone_set("Asia/Manila");
    DATABASE CONNECTION
 ========================================= */
 
-$conn = new mysqli("localhost", "root", "", "user");
-
-if ($conn->connect_error) {
-    die("Database connection failed.");
-}
-
-$conn->set_charset("utf8mb4");
+require_once __DIR__ . '/../includes/config.php';
+$conn = antickets_db_connect();
 
 function e($value) {
     return htmlspecialchars((string)($value ?? ""), ENT_QUOTES, "UTF-8");
@@ -23,11 +18,8 @@ function e($value) {
 $message = "";
 $message_type = "";
 
-/*
- IMPORTANT:
- Add your existing admin-session authorization
- check here before deploying this page.
-*/
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 /* =========================================
    DATABASE TABLES
@@ -250,7 +242,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 } else {
 
-                    $upload_dir = __DIR__ . "/uploads/";
+                    $upload_dir = __DIR__ . "/../uploads/";
 
                     if (
                         !is_dir($upload_dir) &&
@@ -1465,7 +1457,7 @@ textarea:focus-visible {
 <aside class="sidebar">
 
     <div class="sidebar-logo">
-        <img src="antickets_logo.png" alt="ANTICKETS Logo">
+        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo">
     </div>
 
     <a href="adminaccount.php"

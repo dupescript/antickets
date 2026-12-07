@@ -13,9 +13,13 @@ require_once __DIR__ . '/mail_config.php';
  */
 function antickets_app_base_url(): string
 {
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && stripos($_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') !== false);
+    $scheme = $isHttps ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    $base = rtrim(str_replace('\\', '/', dirname($_SERVER['PHP_SELF'] ?? '/PROJECT')), '/');
+    $base = rtrim(str_replace('\\', '/', dirname($_SERVER['PHP_SELF'] ?? '/')), '/');
+    $base = preg_replace('#/(admin|includes)$#', '', $base);
 
     return $scheme . '://' . $host . $base;
 }

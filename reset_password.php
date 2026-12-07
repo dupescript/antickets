@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ob_start();
 session_start();
 
@@ -6,15 +6,8 @@ session_start();
 date_default_timezone_set('Asia/Manila');
 
 // Database Connection
-$db_host = 'localhost';
-$db_user = 'root';
-$db_pass = '';
-$db_name = 'user'; // Matches database name in phpMyAdmin
-
-$conn = new mysqli($db_host, $db_user, $db_pass, $db_name);
-if ($conn->connect_error) {
-    die("Database connection failed: " . $conn->connect_error);
-}
+require_once __DIR__ . '/includes/config.php';
+$conn = antickets_db_connect();
 
 $token = trim($_GET['token'] ?? '');
 $status_message = '';
@@ -155,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $valid_token) {
 <body>
     <header class="navbar">
         <div class="navbar-inner">
-            <a href="homelogin.php" class="logo"><img src="antickets_logo.png" alt="ANTICKETS"></a>
+            <a href="homelogin.php" class="logo"><img src="assets/images/antickets_logo.png" alt="ANTICKETS"></a>
             <nav class="nav-links">
                 <a href="homelogin.php" class="nav-link">HOME</a>
                 <a href="event.php" class="nav-link">EVENTS</a>
@@ -199,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $valid_token) {
     </main>
     <footer class="footer">
         <div class="footer-inner">
-            <a href="homelogin.php" class="footer-brand"><img src="antickets_logo.png" alt="ANTICKETS"></a>
+            <a href="homelogin.php" class="footer-brand"><img src="assets/images/antickets_logo.png" alt="ANTICKETS"></a>
             <div class="footer-links">
                 <a href="about.php" class="footer-link">About Us</a>
                 <a href="contact.php" class="footer-link">Contact Us</a>

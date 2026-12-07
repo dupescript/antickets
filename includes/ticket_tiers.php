@@ -193,8 +193,8 @@ function antickets_seat_map_view_box(string $category): string
 function antickets_seat_map_image(string $category): string
 {
     return antickets_category_key($category) === 'SPORTS'
-        ? 'sports_map_transparent.png'
-        : 'concert_map_transparent.png';
+        ? 'assets/images/sports_map_transparent.png'
+        : 'assets/images/concert_map_transparent.png';
 }
 
 function antickets_seat_map_svg(string $category, array $configured = [], bool $preview = false): string

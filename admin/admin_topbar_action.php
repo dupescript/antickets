@@ -1,11 +1,10 @@
 <?php
 session_start();
 
-$conn = new mysqli("localhost", "root", "", "user");
-
-if ($conn->connect_error) {
-    die("Database connection failed.");
-}
+require_once __DIR__ . '/../includes/config.php';
+$conn = antickets_db_connect();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["reset_id"])) {
     $action = $_POST["reset_action"] ?? "";

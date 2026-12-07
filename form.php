@@ -3,18 +3,11 @@ ob_start();
 session_start();
 
 // Database Connection
-$db_host = 'localhost';
-$db_user = 'root';
-$db_pass = '';
-$db_name = 'user'; // Matches your database name
+require_once __DIR__ . '/includes/config.php';
+$conn = antickets_db_connect();
 
-$conn = new mysqli($db_host, $db_user, $db_pass, $db_name);
-if ($conn->connect_error) {
-    die("Database connection failed: " . $conn->connect_error);
-}
-
-// Mail helper (uses PHPMailer from /PHPMailer/src)
-require_once __DIR__ . '/mail_config.php';
+// Mail & base-URL helpers (uses PHPMailer from /PHPMailer/src)
+require_once __DIR__ . '/includes/verification.php';
 
 $alert_message = '';
 $alert_type = '';
@@ -47,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ins_stmt->execute();
 
         // Build reset URL
-        $reset_link = "http://" . $_SERVER['HTTP_HOST'] . "/reset_password.php?token=" . $token;
+        $reset_link = antickets_app_base_url() . "/reset_password.php?token=" . urlencode($token);
 
         // Send Email
         $body = "<div style='font-family: Arial, sans-serif; padding: 20px; color: #243B53;'>

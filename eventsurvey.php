@@ -1,9 +1,9 @@
-﻿<?php
+<?php
 ob_start();
 session_start();
 
-$conn = new mysqli("localhost", "root", "", "user");
-if ($conn->connect_error) { die("Connection failed: " . $conn->connect_error); }
+require_once __DIR__ . '/includes/config.php';
+$conn = antickets_db_connect();
 
 $event_id = $_GET['event_id'] ?? 0;
 $user_id = $_SESSION['id'] ?? $_SESSION['user_id'] ?? 1;
@@ -440,7 +440,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <!-- Top Navigation Bar -->
     <div class="navbar">
-        <a href="<?php echo $is_logged_in ? 'homelogin.php' : 'homenotloggedin.php'; ?>" class="logo"><img src="antickets_logo.png" alt="Antickets"></a>
+        <a href="<?php echo $is_logged_in ? 'homelogin.php' : 'homenotloggedin.php'; ?>" class="logo"><img src="assets/images/antickets_logo.png" alt="Antickets"></a>
         <div class="nav-right">
             <a href="<?php echo $is_logged_in ? 'homelogin.php' : 'homenotloggedin.php'; ?>" class="nav-link">HOME</a>
             <a href="<?php echo $is_logged_in ? 'event.php' : 'eventnotloggedin.php'; ?>" class="nav-link">EVENTS</a>
@@ -554,7 +554,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <!-- Footer Bar -->
     <div class="footer">
-        <a href="<?php echo $is_logged_in ? 'homelogin.php' : 'homenotloggedin.php'; ?>" class="logo"><img src="antickets_logo.png" alt="Antickets"></a>
+        <a href="<?php echo $is_logged_in ? 'homelogin.php' : 'homenotloggedin.php'; ?>" class="logo"><img src="assets/images/antickets_logo.png" alt="Antickets"></a>
         <div class="footer-links">
             <a href="about.php" class="footer-link">ABOUT US</a>
             <a href="contact.php" class="footer-link">CONTACT US</a>

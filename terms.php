@@ -274,7 +274,7 @@ $events_link = 'event.php';
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_link; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">
@@ -387,7 +387,7 @@ $events_link = 'event.php';
     <footer class="footer">
         <div class="footer-inner">
             <a href="<?php echo $home_link; ?>" class="footer-brand">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
             <div class="footer-links">
                 <a href="about.php" class="footer-link">About Us</a>

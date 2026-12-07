@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ob_start();
 session_start();
 
@@ -11,16 +11,8 @@ function e($value) {
 // Handle Form Submission before rendering HTML
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    if (file_exists('config.php')) {
-        require_once 'config.php';
-    } else {
-        $data = new mysqli("localhost", "root", "", "user");
-    }
-
-    if ($data->connect_error) {
-        die("Connection failed: " . $data->connect_error);
-    }
-    $data->set_charset("utf8mb4");
+    require_once __DIR__ . '/includes/config.php';
+    $data = antickets_db_connect();
 
     $username = trim($_POST['username'] ?? '');
     $fullname = trim($_POST['fullname'] ?? '');
@@ -68,7 +60,7 @@ $password = password_hash($password, PASSWORD_DEFAULT);
 if (mysqli_stmt_execute($insert_stmt)) {
             $new_user_id = (int)mysqli_insert_id($data);
 
-            require_once __DIR__ . '/verification.php';
+            require_once __DIR__ . '/includes/verification.php';
             $verify = antickets_send_verification_email($data, $new_user_id, $email, $fullname);
             if (!$verify['ok']) error_log('ANTICKETS verify email failed: ' . $verify['error']);
 
@@ -343,7 +335,7 @@ $events_link = 'event.php';
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_link; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">
@@ -419,7 +411,7 @@ $events_link = 'event.php';
     <footer class="footer">
         <div class="footer-inner">
             <a href="<?php echo $home_link; ?>" class="footer-brand">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
             <div class="footer-links">
                 <a href="about.php" class="footer-link">About Us</a>

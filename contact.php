@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ob_start();
 session_start();
 
@@ -22,12 +22,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $notice = "Please enter a valid email address.";
             $notice_type = "error";
         } else {
-            $conn = new mysqli("localhost", "root", "", "user");
-            if ($conn->connect_error) {
+            define('ANTICKETS_LAZY_DB', true);
+            require_once __DIR__ . '/includes/config.php';
+            $conn = antickets_db_connect(false);
+            if (!$conn || $conn->connect_error) {
                 $notice = "Could not send message right now. Please try again.";
                 $notice_type = "error";
             } else {
-                $conn->set_charset("utf8mb4");
                 $stmt = $conn->prepare("INSERT INTO support_messages (name, email, subject, message, status) VALUES (?, ?, ?, ?, 'Open')");
                 $stmt->bind_param("ssss", $name, $email, $subject, $message);
                 if ($stmt->execute()) {
@@ -437,7 +438,7 @@ $events_link = 'event.php';
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_link; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">
@@ -548,7 +549,7 @@ $events_link = 'event.php';
     <footer class="footer">
         <div class="footer-inner">
             <a href="<?php echo $home_link; ?>" class="footer-brand">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
             <div class="footer-links">
                 <a href="about.php" class="footer-link">About Us</a>

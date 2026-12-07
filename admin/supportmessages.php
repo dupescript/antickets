@@ -2,10 +2,11 @@
 ob_start();
 session_start();
 
-$conn = new mysqli("localhost", "root", "", "user");
-if ($conn->connect_error) { die("Database connection failed."); }
-$conn->set_charset("utf8mb4");
-require_once __DIR__ . '/mail_config.php';
+require_once __DIR__ . '/../includes/config.php';
+$conn = antickets_db_connect();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
+require_once __DIR__ . '/../includes/mail_config.php';
 
 function e($value) {
     return htmlspecialchars((string)($value ?? ""), ENT_QUOTES, "UTF-8");
@@ -188,7 +189,7 @@ if (isset($_GET['reply'])) {
 <body>
     <aside class="sidebar">
         <div class="sidebar-logo">
-            <img src="antickets_logo.png" alt="ANTICKETS Logo">
+            <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo">
         </div>
         <div class="admin-profile">
             <div class="profile-icon"><i class="fa-solid fa-user"></i></div>

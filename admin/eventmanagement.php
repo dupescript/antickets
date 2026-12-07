@@ -1,4 +1,4 @@
-﻿
+
 <?php
 ob_start();
 session_start();
@@ -7,22 +7,13 @@ session_start();
    DATABASE CONNECTION
 ========================= */
 
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db = "user";
-
-$conn = new mysqli($host, $user, $pass, $db);
-
-if ($conn->connect_error) {
-    die("Database connection failed.");
-}
-
-$conn->set_charset("utf8mb4");
+require_once __DIR__ . '/../includes/config.php';
+$conn = antickets_db_connect();
 /* =========================
    ADMIN AUTH GUARD
 ========================= */
-require_once __DIR__ . '/admin_guard.php';
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 /* =========================
    HELPER FUNCTIONS
@@ -1218,7 +1209,7 @@ button {
 <aside class="sidebar">
 
     <div class="sidebar-logo">
-        <img src="antickets_logo.png" alt="ANTICKETS Logo">
+        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo">
     </div>
 
     <a href="adminaccount.php" class="admin-profile" title="Admin Profile" style="text-decoration:none;color:inherit;">
@@ -1432,7 +1423,7 @@ button {
                     <div class="dropdown-divider"></div>
 
                     <a
-                        href="logout.php"
+                        href="../logout.php"
                         class="admin-menu-link logout-link"
                         onclick="return confirm('Are you sure you want to log out?');"
                     >
@@ -1682,7 +1673,15 @@ button {
 
                                 <div class="event-image">
 
-                                    <?php $event_image = !empty($row['image_path']) ? $row['image_path'] : (!empty($row['image']) ? 'uploads/' . basename($row['image']) : ''); ?>
+                                    <?php
+                                    $event_image = '';
+                                    if (!empty($row['image_path'])) {
+                                        $raw_path = (string)$row['image_path'];
+                                        $event_image = preg_match('#^https?://#i', $raw_path) ? $raw_path : '../' . ltrim($raw_path, '/');
+                                    } elseif (!empty($row['image'])) {
+                                        $event_image = '../uploads/' . basename($row['image']);
+                                    }
+                                    ?>
                                     <?php if ($event_image !== ''): ?>
 
                                         <img

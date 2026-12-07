@@ -1,19 +1,12 @@
-﻿<?php
+<?php
 ob_start();
 session_start();
 
 // Handle Form Submission before rendering HTML
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    if (file_exists('config.php')) {
-        require_once 'config.php';
-    } else {
-        $data = new mysqli("localhost", "root", "", "user");
-    }
-
-    if ($data->connect_error) {
-        die("Connection failed: " . $data->connect_error);
-    }
+    require_once __DIR__ . '/includes/config.php';
+    $data = antickets_db_connect();
 
     $userInput = trim($_POST["username"]);
     $password  = trim($_POST["password"]);
@@ -47,7 +40,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $_SESSION["email_verified"] = (int)($row["email_verified"] ?? 0);
 
             if ($_SESSION["usertype"] === "admin") {
-                header("Location: admindashboard.php");
+                header("Location: admin/admindashboard.php");
                 exit();
             } else {
                 // Return to the page the user was heading to
@@ -325,7 +318,7 @@ $events_link = 'event.php';
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_link; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">
@@ -383,7 +376,7 @@ $events_link = 'event.php';
     <footer class="footer">
         <div class="footer-inner">
             <a href="<?php echo $home_link; ?>" class="footer-brand">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
             <div class="footer-links">
                 <a href="about.php" class="footer-link">About Us</a>

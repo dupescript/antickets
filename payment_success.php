@@ -364,7 +364,7 @@ if (!empty($img_val) && file_exists(__DIR__ . '/uploads/' . basename($img_val)))
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_page; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">

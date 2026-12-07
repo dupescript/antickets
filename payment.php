@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ob_start();
 session_start();
 
@@ -13,11 +13,8 @@ if (!isset($_SESSION['username']) && !isset($_SESSION['user_id']) && !isset($_SE
    DATABASE CONNECTION
 ========================================= */
 
-$conn = new mysqli("localhost", "root", "", "user");
-if ($conn->connect_error) { 
-    die("Connection failed: " . $conn->connect_error); 
-}
-$conn->set_charset("utf8mb4");
+require_once __DIR__ . '/includes/config.php';
+$conn = antickets_db_connect();
 
 /* =========================================
    HELPERS & PARAMETERS
@@ -72,7 +69,7 @@ if (!$event) {
    CURRENT USER & EMAIL VERIFICATION STATE
    ========================================= */
 
-require_once __DIR__ . '/verification.php';
+require_once __DIR__ . '/includes/verification.php';
 
 $current_user = [];
 if (!empty($_SESSION['username'])) {
@@ -199,7 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_payment'])) 
         if ($n) { $n->bind_param("isss", $order_user_id, $notifTitle, $notifMsg, $notifType); $n->execute(); $n->close(); }
     }
 
-    require_once __DIR__ . '/mail_config.php';
+    require_once __DIR__ . '/includes/mail_config.php';
     $body = '<div style="font-family:Arial,sans-serif;background:#F4F7FA;padding:24px;"><div style="max-width:560px;margin:auto;background:#fff;border-radius:12px;padding:24px;"><h2 style="color:#102A43;margin-top:0;">Order Confirmation</h2><p>Hi '.htmlspecialchars($user_name).',</p><p>Your order has been received.</p><p><strong>Ticket No:</strong> '.htmlspecialchars($ticket_no).'<br><strong>Event:</strong> '.htmlspecialchars($event['title'] ?? '').'<br><strong>Section:</strong> '.htmlspecialchars($ticket_type).'<br><strong>Qty:</strong> '.(int)$quantity.'<br><strong>Subtotal:</strong> ₱'.number_format($subtotal,2).'<br><strong>VAT (12%):</strong> ₱'.number_format($vat_amount,2).'<br><strong>Total:</strong> ₱'.number_format($total_price,2).'<br><strong>Payment Status:</strong> '.htmlspecialchars($payment_status).'</p><p style="color:#627D98;font-size:13px;">Please confirm this email before printing your e-ticket.</p><p style="color:#94A3B8;font-size:12px;margin-top:14px;">This is an automated message. Please do not reply to this email.</p></div></div>';
     $mailResult = antickets_send_mail($user_email, $user_name, 'ANTICKETS Order Confirmation (' . $ticket_no . ')', $body);
     $email_sent = $mailResult['ok'];
@@ -834,7 +831,7 @@ $conn->close();
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_page; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">

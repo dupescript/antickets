@@ -1,0 +1,20 @@
+Options -Indexes
+DirectoryIndex index.php homelogin.php
+
+# Block direct HTTP access to sensitive configuration, database dumps, and docs
+<FilesMatch "^(config\.local(\.example)?\.php|mail_config(\.example)?\.php|user\.sql|package\.json|AGENTS\.md|CLAUDE\.md|README\.md|.*\.(txt|log))$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Block direct HTTP access to internal folders (includes, docs) and hidden files (.git)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(includes|docs)(/|$) - [F,L]
+    RewriteRule (^|/)\. - [F,L]
+</IfModule>

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ob_start();
 session_start();
 
@@ -8,13 +8,8 @@ date_default_timezone_set("Asia/Manila");
    DATABASE CONNECTION
 ========================================= */
 
-$conn = new mysqli("localhost", "root", "", "user");
-
-if ($conn->connect_error) {
-    die("Unable to connect to the database.");
-}
-
-$conn->set_charset("utf8mb4");
+require_once __DIR__ . '/includes/config.php';
+$conn = antickets_db_connect();
 
 /* =========================================
    HELPERS & SESSION
@@ -1409,7 +1404,7 @@ img {
     <div class="navbar-inner">
 
         <a href="homelogin.php" class="logo">
-            <img src="antickets_logo.png" alt="ANTICKETS">
+            <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
         </a>
 
         <button
@@ -2085,7 +2080,7 @@ img {
             <a href="homelogin.php">
 
                 <img
-                    src="antickets_logo.png"
+                    src="assets/images/antickets_logo.png"
                     alt="ANTICKETS"
                 >
 

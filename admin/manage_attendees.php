@@ -2,15 +2,10 @@
 ob_start();
 session_start();
 
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db   = "user";
-
-$conn = new mysqli($host, $user, $pass, $db);
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-}
+require_once __DIR__ . '/../includes/config.php';
+$conn = antickets_db_connect();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 $event_id = isset($_GET['id']) ? intval($_GET['id']) : (isset($_POST['event_id']) ? intval($_POST['event_id']) : 0);
 
@@ -151,7 +146,7 @@ if ($event_id > 0) {
 <body>
 
     <header class="top-navbar">
-        <a href="admindashboard.php" class="nav-logo"><img src="antickets_logo.png" alt="Antickets"></a>
+        <a href="admindashboard.php" class="nav-logo"><img src="../assets/images/antickets_logo.png" alt="Antickets"></a>
         <button class="nav-bell" title="Notifications">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
         </button>

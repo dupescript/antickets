@@ -2,8 +2,8 @@
 ob_start();
 session_start();
 
-$conn = new mysqli("localhost", "root", "", "user");
-if ($conn->connect_error) { die("Connection failed: " . $conn->connect_error); }
+require_once __DIR__ . '/includes/config.php';
+$conn = antickets_db_connect();
 
 $event_id = $_GET['id'] ?? 0;
 if (!$event_id) {
@@ -24,5 +24,5 @@ $is_logged_in = isset($_SESSION['username']);
 $category = strtoupper($event['category'] ?? 'MUSICAL');
 
 // Sports and concert events each have their own seat map layout
-include __DIR__ . ($category === 'SPORTS' ? '/seatselection_sports.php' : '/seatselection_concert.php');
+include __DIR__ . ($category === 'SPORTS' ? '/includes/seatselection_sports.php' : '/includes/seatselection_concert.php');
 ob_end_flush();

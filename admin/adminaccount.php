@@ -9,18 +9,10 @@ date_default_timezone_set('Asia/Manila');
    DATABASE CONNECTION
 ========================= */
 
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db = "user";
-
-$conn = new mysqli($host, $user, $pass, $db);
-
-if ($conn->connect_error) {
-    die("Database connection failed.");
-}
-
-$conn->set_charset("utf8mb4");
+require_once __DIR__ . '/../includes/config.php';
+$conn = antickets_db_connect();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 /* =========================
    HELPER FUNCTION
@@ -122,7 +114,7 @@ if (!$admin_data) {
             <p>
                 Please sign in with your admin account.
             </p>
-            <a href='login.php'
+            <a href='../login.php'
                style='color:#FF8A00;font-weight:bold;'>
                 Go to Login
             </a>
@@ -960,7 +952,7 @@ button {
 <aside class="sidebar">
 
     <div class="sidebar-logo">
-        <img src="antickets_logo.png" alt="ANTICKETS Logo">
+        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo">
     </div>
 
     <div class="admin-profile">
@@ -1109,7 +1101,7 @@ button {
             </div>
 
             <a
-                href="logout.php"
+                href="../logout.php"
                 class="logout-btn"
                 onclick="return confirm('Are you sure you want to log out?');"
             >
