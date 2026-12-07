@@ -146,7 +146,7 @@ if ($selected_event_id > 0) {
         $result = $stmt->get_result();
 
         while ($row = $result->fetch_assoc()) {
-            $category_name = $row['name'] 
+            $category_name = $row['ticket_name'] 
                 ?? $row['type'] 
                 ?? $row['ticket_type'] 
                 ?? $row['category_name'] 
@@ -154,16 +154,16 @@ if ($selected_event_id > 0) {
                 ?? 'General Admission';
 
             $total_qty = (int)($row['total_quantity'] ?? $row['quantity'] ?? 0);
-            $avail_qty = (int)($row['quantity_available'] ?? $row['quantity'] ?? 0);
-            $sold_qty  = (int)($row['quantity_sold'] ?? 0);
+            $avail_qty = (int)($row['available_quantity'] ?? $row['quantity'] ?? 0);
+            $sold_qty  = (int)($row['sold_quantity'] ?? 0);
             $status    = $row['status'] ?? 'AVAILABLE';
 
             $tickets[] = [
                 'id'                 => $row['id'],
                 'category_name'      => $category_name,
                 'total_quantity'     => $total_qty,
-                'quantity_available' => $avail_qty,
-                'quantity_sold'      => $sold_qty,
+                'available_quantity' => $avail_qty,
+                'sold_quantity'      => $sold_qty,
                 'status'             => $status
             ];
 
@@ -660,8 +660,8 @@ $message = $_GET['message'] ?? '';
                         <tr>
                             <td class="ticket-type"><?php echo e($ticket['category_name']); ?></td>
                             <td class="quantity"><?php echo number_format((int)$ticket['total_quantity']); ?></td>
-                            <td><?php echo number_format((int)$ticket['quantity_available']); ?></td>
-                            <td><?php echo number_format((int)$ticket['quantity_sold']); ?></td>
+                            <td><?php echo number_format((int)$ticket['available_quantity']); ?></td>
+                            <td><?php echo number_format((int)$ticket['sold_quantity']); ?></td>
                             <td>
                                 <form method="POST">
                                     <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">

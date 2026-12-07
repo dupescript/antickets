@@ -62,7 +62,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $insert_stmt = mysqli_prepare($data, "INSERT INTO login (username, fullname, email, email_verified, password, usertype) VALUES (?, ?, ?, ?, ?, ?)");
         mysqli_stmt_bind_param($insert_stmt, "sssiss", $username, $fullname, $email, $email_verified, $password, $usertype);
 
-        if (mysqli_stmt_execute($insert_stmt)) {
+        // Hash password before storing
+$password = password_hash($password, PASSWORD_DEFAULT);
+
+if (mysqli_stmt_execute($insert_stmt)) {
             $new_user_id = (int)mysqli_insert_id($data);
 
             require_once __DIR__ . '/verification.php';

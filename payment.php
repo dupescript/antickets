@@ -33,12 +33,31 @@ define('PAYMENT_DEMO_MODE', true);
 
 $event_id = $_POST['event_id'] ?? $_GET['id'] ?? 1;
 $ticket_type = $_POST['ticket_type'] ?? $_GET['ticket_type'] ?? 'SVIP';
-$unit_price = (float)($_POST['unit_price'] ?? $_GET['unit_price'] ?? 5000);
-$quantity = (int)($_POST['quantity'] ?? $_GET['quantity'] ?? 1);
+// Server-side price: look up from ticket_types instead of trusting the client
+$pt_stmt = $conn->prepare("SELECT price, available_quantity, total_quantity FROM ticket_types WHERE ticket_name = ? AND id = ?");
+$pt_stmt->bind_param("si", $ticket_type, $event_id);
+$pt_stmt->execute();
+$pt_row = $pt_stmt->get_result()->fetch_assoc() ?: [];
+$unit_price = (float)($pt_row['price'] ?? 0);
+$available_qty  = (int)($pt_row['available_quantity'] ?? 0);
+$total_ticket_qty = (int)($pt_row['total_quantity'] ?? 0);
+// Clamp quantity to available stock and at least 1
+$quantity = max(1, min(
+    (int)($_POST['quantity'] ?? $_GET['quantity'] ?? 1),
+    $available_qty > 0 ? $available_qty : $total_ticket_qty
+));
 $subtotal = $unit_price * $quantity;
 $vat_rate = 0.12;
 $vat_amount = $subtotal * $vat_rate;
 $total_price = $subtotal + $vat_amount;
+
+// Decrement available_quantity atomically if we have a live connection and stock remains
+if ($conn->connect_error === false && $available_qty > 0) {
+    $new_avail = $available_qty - $quantity;
+    $conn->prepare("UPDATE ticket_types SET available_quantity = ? WHERE ticket_name = ? AND id = ?")
+        ->bind_param("iii", $new_avail, $ticket_type, $event_id)
+        ->execute();
+}
 
 $stmt = $conn->prepare("SELECT * FROM events WHERE id = ?");
 $stmt->bind_param("i", $event_id);

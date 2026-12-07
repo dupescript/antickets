@@ -64,7 +64,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $valid_token) {
         $status_message = "Passwords do not match.";
         $status_type = "error";
     } else {
-        // Update password in plain text directly in the 'login' table
+        // Hash password before updating the login table
+        $new_password = password_hash($new_password, PASSWORD_DEFAULT);
         $update_stmt = $conn->prepare("UPDATE login SET password = ? WHERE email = ?");
         $update_stmt->bind_param("ss", $new_password, $email);
 

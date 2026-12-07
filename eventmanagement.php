@@ -1,4 +1,4 @@
-
+﻿
 <?php
 ob_start();
 session_start();
@@ -19,6 +19,10 @@ if ($conn->connect_error) {
 }
 
 $conn->set_charset("utf8mb4");
+/* =========================
+   ADMIN AUTH GUARD
+========================= */
+require_once __DIR__ . '/admin_guard.php';
 
 /* =========================
    HELPER FUNCTIONS
@@ -1356,7 +1360,7 @@ button {
                                     <strong><?php echo e($order['user_name'] ?? 'Guest'); ?></strong>
                                     <p>
                                         Order #<?php echo (int)$order['id']; ?>
-                                        — <?php echo e($order['event_title'] ?? 'General Event'); ?>
+                                        â€” <?php echo e($order['event_title'] ?? 'General Event'); ?>
                                     </p>
                                     <small>Status: <?php echo e(ucfirst($order['status'] ?? 'Pending')); ?></small>
                                 </div>
@@ -1663,11 +1667,11 @@ button {
 
                             $event_date = !empty($row['event_date'])
                                 ? date('M d, Y', strtotime($row['event_date']))
-                                : '—';
+                                : 'â€”';
 
                             $event_time = !empty($row['event_time'])
                                 ? date('h:i A', strtotime($row['event_time']))
-                                : '—';
+                                : 'â€”';
                         ?>
 
                         <tr>
@@ -1720,7 +1724,7 @@ button {
                             <!-- ARTIST -->
 
                             <td>
-                                <?php echo e(($row['artist'] ?? '') ?: ($row['artist_team'] ?? '—')); ?>
+                                <?php echo e(($row['artist'] ?? '') ?: ($row['artist_team'] ?? 'â€”')); ?>
                             </td>
 
                             <!-- DATE -->
@@ -1732,7 +1736,7 @@ button {
                             <!-- VENUE -->
 
                             <td>
-                                <?php echo e($row['venue'] ?? '—'); ?>
+                                <?php echo e($row['venue'] ?? 'â€”'); ?>
                             </td>
 
                             <!-- TIME -->

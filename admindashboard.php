@@ -20,6 +20,11 @@ if ($conn->connect_error) {
 
 $conn->set_charset("utf8mb4");
 
+/* =========================
+   ADMIN AUTH GUARD
+========================= */
+require_once __DIR__ . '/admin_guard.php';
+
 function e($value) {
     return htmlspecialchars(
         (string)$value,
