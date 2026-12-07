@@ -97,7 +97,7 @@ try {
             o.id,
             e.title AS event_title,
             l.fullname AS user_name,
-            o.status
+            o.payment_status AS status
         FROM orders o
         LEFT JOIN events e
             ON o.event_id = e.id

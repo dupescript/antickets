@@ -6,10 +6,12 @@
  * before a user can complete a ticket payment.
  */
 
+require_once __DIR__ . '/session.php';
 require_once __DIR__ . '/mail_config.php';
 
 /**
- * Base URL of the app, e.g. http://localhost/PROJECT
+ * Base URL of the app, e.g. http://localhost/PROJECT.
+ * Set ANTICKETS_APP_URL in production to avoid deriving URLs from Host headers.
  */
 function antickets_app_base_url(): string
 {
@@ -21,11 +23,10 @@ function antickets_app_base_url(): string
         return rtrim(trim((string)$envUrl), '/');
     }
 
-    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
-        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && stripos((string)$_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') !== false);
-    $scheme = $isHttps ? 'https' : 'http';
-    $rawHost = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+    $scheme = antickets_is_https() ? 'https' : 'http';
+    $rawHost = antickets_is_trusted_proxy() && !empty($_SERVER['HTTP_X_FORWARDED_HOST'])
+        ? trim(explode(',', (string)$_SERVER['HTTP_X_FORWARDED_HOST'], 2)[0])
+        : (string)($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost');
     $host = preg_match('/^[A-Za-z0-9.\-]+(:\d+)?$/', $rawHost) ? $rawHost : 'localhost';
     $base = rtrim(str_replace('\\', '/', dirname($_SERVER['PHP_SELF'] ?? '/')), '/');
     $base = preg_replace('#/(admin|includes)$#', '', $base);

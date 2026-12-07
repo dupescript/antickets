@@ -9,6 +9,7 @@ date_default_timezone_set("Asia/Manila");
 ========================================= */
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/ticket_tiers.php';
 $conn = antickets_db_connect();
 
 function e($value) {
@@ -134,14 +135,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     );
 
     $allowed_categories = ["Musical", "Sports"];
-
-    $allowed_tickets = [
-        "VIP",
-        "General Admission",
-        "Patron",
-        "Lower Box",
-        "Upper Box"
-    ];
+    $canonical_ticket = in_array($category, $allowed_categories, true)
+        ? antickets_normalize_tier($ticket_category, $category)
+        : null;
+    if ($canonical_ticket !== null) {
+        $ticket_category = $canonical_ticket;
+    }
 
     if (
         !is_string($csrf) ||
@@ -174,9 +173,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $message = "Event description must not exceed 10,000 characters.";
         $message_type = "error";
 
-    } elseif (!in_array($ticket_category, $allowed_tickets, true)) {
+    } elseif ($canonical_ticket === null) {
 
-        $message = "Please select a valid ticket category.";
+        $valid_for_category = implode(", ", antickets_tier_names($category));
+        $message = "Please select a valid seat-map ticket tier for {$category} ({$valid_for_category}).";
         $message_type = "error";
 
     } elseif ($capacity === false || $capacity <= 0) {
@@ -1881,21 +1881,16 @@ textarea:focus-visible {
                             id="ticket_category"
                             class="form-input"
                             list="ticketCategorySuggestions"
-                            placeholder="e.g. GEN AD, VIP, SVIP, Upper Box"
+                            placeholder="e.g. SVIP, VIP Floor Standing, Lower Box, Upper Box"
                             value="<?php echo e($fields["ticket_category"]); ?>"
                             required
                         >
                         <datalist id="ticketCategorySuggestions">
-                            <option value="SVIP">
-                            <option value="VIP">
-                            <option value="Lower Box">
-                            <option value="Upper Box">
-                            <option value="General Admission">
-                            <option value="Floor Standing">
-                            <option value="VIP Floor Standing">
-                            <option value="Patron">
+                            <?php foreach (antickets_tier_names($fields["category"] !== "" ? $fields["category"] : "Musical") as $tierOpt): ?>
+                                <option value="<?php echo e($tierOpt); ?>">
+                            <?php endforeach; ?>
                         </datalist>
-                        <p class="form-hint">Type the section/category name available for this venue.</p>
+                        <p class="form-hint" id="ticketTierHint">Choose a tier matching the seat map for the selected category.</p>
 
                     </div>
 
@@ -2081,6 +2076,34 @@ document.querySelectorAll(".form-select").forEach(function(select) {
     select.addEventListener("change", updatePlaceholder);
     updatePlaceholder();
 });
+
+/* SYNC TIER SUGGESTIONS WITH EVENT CATEGORY */
+const categorySelect = document.getElementById("category");
+const tierDatalist = document.getElementById("ticketCategorySuggestions");
+const tierHint = document.getElementById("ticketTierHint");
+const tiersByCategory = {
+    "Sports": <?php echo json_encode(antickets_tier_names("Sports"), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
+    "Musical": <?php echo json_encode(antickets_tier_names("Musical"), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>
+};
+
+function syncCategoryTiers() {
+    if (!categorySelect || !tierDatalist) return;
+    const cat = categorySelect.value === "Sports" ? "Sports" : "Musical";
+    const list = tiersByCategory[cat] || tiersByCategory["Musical"];
+    tierDatalist.innerHTML = "";
+    list.forEach(function(tierName) {
+        const opt = document.createElement("option");
+        opt.value = tierName;
+        tierDatalist.appendChild(opt);
+    });
+    if (tierHint) {
+        tierHint.textContent = "Available " + cat + " seat-map tiers: " + list.join(", ");
+    }
+}
+if (categorySelect) {
+    categorySelect.addEventListener("change", syncCategoryTiers);
+    syncCategoryTiers();
+}
 
 /* LIVE TICKET PREVIEW */
 const ticketCategory = document.getElementById("ticket_category");

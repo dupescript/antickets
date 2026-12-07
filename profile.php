@@ -114,9 +114,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !antickets_verify_csrf()) {
     // Validate strong password when changing it
     if (!$has_error && !empty($new_password)) {
         $db_pw = (string)($user['password'] ?? '');
-        $old_ok = (str_starts_with($db_pw, '$2y$') || str_starts_with($db_pw, '$argon2'))
+        $pw_info = password_get_info($db_pw);
+        $is_hashed = ($pw_info['algo'] ?? null) !== null;
+        $old_ok = $is_hashed
             ? password_verify($old_password, $db_pw)
-            : hash_equals($db_pw, $old_password);
+            : ($db_pw !== '' && hash_equals($db_pw, $old_password));
 
         if (!$old_ok) {
             $message = "Incorrect old password.";

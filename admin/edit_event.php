@@ -7,6 +7,7 @@ date_default_timezone_set('Asia/Manila');
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/ticket_tiers.php';
 $conn = antickets_db_connect();
 
 function e($value) {
@@ -73,10 +74,16 @@ if (!$event) {
 }
 
 /* SAVE TICKET CATEGORY */
-function saveTicketCategory($conn, $event_id, $category, $capacity, $price) {
+function saveTicketCategory($conn, $event_id, $category, $capacity, $price, $event_category = 'Musical') {
     if ($category === '' || $capacity < 0 || $price < 0) {
         throw new Exception("Invalid ticket details.");
     }
+    $canonical = antickets_normalize_tier($category, $event_category);
+    if ($canonical === null) {
+        $allowedList = implode(', ', antickets_tier_names($event_category));
+        throw new Exception("Ticket category must match a valid seat-map tier ({$allowedList}).");
+    }
+    $category = $canonical;
 
     $stmt = $conn->prepare("
         SELECT id, sold_quantity
@@ -164,6 +171,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($ticket_category === '' || $capacity <= 0) {
                     throw new Exception("Enter a ticket category/section name and valid capacity.");
                 }
+                $target_cat = $category !== '' ? $category : (string)($event['category'] ?? 'Musical');
+                $canonical_tier = antickets_normalize_tier($ticket_category, $target_cat);
+                if ($canonical_tier === null) {
+                    $allowedList = implode(', ', antickets_tier_names($target_cat));
+                    throw new Exception("Ticket category must match a valid seat-map tier ({$allowedList}).");
+                }
+                $ticket_category = $canonical_tier;
 
                 $conn->begin_transaction();
 
@@ -173,7 +187,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $event_id,
                         $ticket_category,
                         $capacity,
-                        $price
+                        $price,
+                        $target_cat
                     );
 
                     $stmt = $conn->prepare("
@@ -209,6 +224,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'Available','Unavailable','Upcoming','Cancelled'
                 ], true)) {
                     throw new Exception("Invalid event status.");
+                }
+
+                if ($ticket_category !== '') {
+                    $canonical_tier = antickets_normalize_tier($ticket_category, $category);
+                    if ($canonical_tier === null) {
+                        $allowedList = implode(', ', antickets_tier_names($category));
+                        throw new Exception("Ticket category must match a valid seat-map tier ({$allowedList}).");
+                    }
+                    $ticket_category = $canonical_tier;
                 }
 
                 $image_name = $event['image'] ?? '';
@@ -294,7 +318,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $event_id,
                             $ticket_category,
                             $capacity,
-                            $price
+                            $price,
+                            $category
                         );
                     }
 
@@ -992,12 +1017,13 @@ textarea.form-control {
             <div class="ticket-fields">
                 <div class="form-group">
                     <label for="ticket_category_input">Ticket Category / Section Name</label>
-                    <input type="text" name="ticket_category" id="ticket_category_input" class="form-control" list="editTicketCategorySuggestions" placeholder="e.g. GEN AD, VIP, SVIP" value="<?php echo e($event['ticket_category'] ?? ''); ?>">
+                    <input type="text" name="ticket_category" id="ticket_category_input" class="form-control" list="editTicketCategorySuggestions" placeholder="e.g. SVIP, VIP Floor Standing, Lower Box, Upper Box" value="<?php echo e($event['ticket_category'] ?? ''); ?>">
                     <datalist id="editTicketCategorySuggestions">
-                        <option value="SVIP"><option value="VIP"><option value="Lower Box"><option value="Upper Box">
-                        <option value="General Admission"><option value="Floor Standing"><option value="VIP Floor Standing"><option value="Patron">
+                        <?php foreach (antickets_tier_names((string)($event['category'] ?? '')) as $tierOpt): ?>
+                            <option value="<?php echo e($tierOpt); ?>">
+                        <?php endforeach; ?>
                     </datalist>
-                    <small style="color:#627D98;">Type the section/category name available for this venue.</small>
+                    <small style="color:#627D98;">Available seat-map tiers: <?php echo e(implode(', ', antickets_tier_names((string)($event['category'] ?? '')))); ?>.</small>
                 </div>
 
                 <div class="form-group">

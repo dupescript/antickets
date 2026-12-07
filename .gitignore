@@ -1,11 +1,8 @@
-# --- Local/Production runtime secrets ---
+# --- Local/Production runtime secrets (never commit) ---
 config.local.php
 includes/config.local.php
-
-# --- OPTIONAL: copy mail_config.example.php to mail_config.php
-# and fill in real Gmail SMTP credentials so the app can send emails.
-# If this file is committed, the repo must be private.
-# mail_config.php
+mail_config.php
+includes/mail_config.local.php
 
 # --- Local machine / editor config ---
 .claude/settings.local.json

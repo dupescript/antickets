@@ -28,9 +28,13 @@ function e($value) {
    demo can show the success page without real payment verification. */
 define('PAYMENT_DEMO_MODE', true);
 
+require_once __DIR__ . '/includes/ticket_tiers.php';
+
 $event_id = (int)($_POST['event_id'] ?? $_GET['id'] ?? 1);
 $ticket_type = trim((string)($_POST['ticket_type'] ?? $_GET['ticket_type'] ?? 'SVIP'));
-$tier_name = trim(explode(',', $ticket_type, 2)[0]);
+$parts_in = array_map('trim', explode(',', $ticket_type, 2));
+$tier_name = $parts_in[0] ?? '';
+$seat_section = $parts_in[1] ?? '';
 
 $stmt = $conn->prepare("SELECT * FROM events WHERE id = ?");
 $stmt->bind_param("i", $event_id);
@@ -42,7 +46,10 @@ if (!$event) {
     die("Event not found.");
 }
 
-// Server-side price & availability lookup from ticket_types (matched by event_id + tier name)
+$event_category = (string)($event['category'] ?? '');
+$canonical_tier = antickets_normalize_tier($tier_name, $event_category);
+
+// Server-side price & availability lookup from ticket_types (matched strictly by event_id + canonical tier name)
 $tt_stmt = $conn->prepare("SELECT id, ticket_name, price, available_quantity, total_quantity, status FROM ticket_types WHERE event_id = ?");
 $tt_stmt->bind_param("i", $event_id);
 $tt_stmt->execute();
@@ -51,28 +58,27 @@ $tt_stmt->close();
 
 $matched_tier = null;
 foreach ($event_tiers as $et) {
-    if (strcasecmp(trim((string)$et['ticket_name']), $tier_name) === 0) {
+    $dbName = trim((string)$et['ticket_name']);
+    if ($canonical_tier !== null && strcasecmp($dbName, $canonical_tier) === 0) {
+        $matched_tier = $et;
+        break;
+    }
+    if (strcasecmp($dbName, $tier_name) === 0) {
         $matched_tier = $et;
         break;
     }
 }
-if ($matched_tier === null) {
-    foreach ($event_tiers as $et) {
-        $dbName = trim((string)$et['ticket_name']);
-        if ($dbName !== '' && $tier_name !== '' && (stripos($dbName, $tier_name) !== false || stripos($tier_name, $dbName) !== false)) {
-            $matched_tier = $et;
-            break;
-        }
-    }
-}
 
 $checkout_error = '';
+$qty_notice = '';
 $matched_tier_id = 0;
 $unit_price = 0.0;
 $available_qty = 0;
 
 if (!empty($event_tiers)) {
-    if ($matched_tier === null || strtoupper(trim((string)($matched_tier['status'] ?? 'AVAILABLE'))) !== 'AVAILABLE') {
+    if ($matched_tier === null) {
+        $checkout_error = 'Selected ticket tier is not available for this event.';
+    } elseif (strtoupper(trim((string)($matched_tier['status'] ?? 'AVAILABLE'))) !== 'AVAILABLE') {
         $checkout_error = 'Selected ticket tier is currently unavailable.';
     } else {
         $matched_tier_id = (int)$matched_tier['id'];
@@ -80,20 +86,47 @@ if (!empty($event_tiers)) {
         $available_qty = (int)$matched_tier['available_quantity'];
         if ($available_qty <= 0) {
             $checkout_error = 'Selected ticket tier is sold out.';
+        } else {
+            $canonical_db_tier = trim((string)$matched_tier['ticket_name']);
+            $ticket_type = $seat_section !== '' ? ($canonical_db_tier . ', ' . $seat_section) : $canonical_db_tier;
         }
     }
 } else {
-    // Event has no ticket_types rows configured: match seatselection fallback price
+    // Event has no ticket_types rows configured: normalize tier label cleanly and use event fallback price
+    if ($canonical_tier !== null) {
+        $ticket_type = $seat_section !== '' ? ($canonical_tier . ', ' . $seat_section) : $canonical_tier;
+    }
     $unit_price = (float)($event['price'] ?? 0);
     $available_qty = max(1, (int)($event['capacity'] ?? 4));
 }
 
-// Clamp quantity to [1, min(4, available stock)]
+// Seat selection UI limits orders to 1..4 tickets per transaction
+$max_per_order = 4;
+$is_complete_payment_post = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_payment']));
 $requested_qty = (int)($_POST['quantity'] ?? $_GET['quantity'] ?? 1);
-$max_allowed = $available_qty > 0 ? min(4, $available_qty) : 1;
-$quantity = max(1, min($requested_qty, $max_allowed));
-if ($available_qty > 0 && $requested_qty > $available_qty) {
-    $checkout_error = 'Only ' . $available_qty . ' ticket(s) remaining for this tier.';
+$max_allowed = $available_qty > 0 ? min($max_per_order, $available_qty) : 1;
+
+if ($is_complete_payment_post) {
+    if ($requested_qty < 1 || $requested_qty > $max_per_order) {
+        if ($checkout_error === '') {
+            $checkout_error = 'Quantity must be between 1 and ' . $max_per_order . ' tickets per order.';
+        }
+        $quantity = max(1, min($requested_qty, $max_allowed));
+    } elseif ($available_qty > 0 && $requested_qty > $available_qty) {
+        if ($checkout_error === '') {
+            $checkout_error = 'Only ' . $available_qty . ' ticket(s) remaining for this tier.';
+        }
+        $quantity = $available_qty;
+    } else {
+        $quantity = $requested_qty;
+    }
+} else {
+    $quantity = max(1, min($requested_qty, $max_allowed));
+    if ($checkout_error === '' && $available_qty > 0 && $requested_qty > $available_qty) {
+        $qty_notice = 'Requested ' . $requested_qty . ' ticket(s), but only ' . $available_qty . ' remaining — quantity adjusted to ' . $quantity . '.';
+    } elseif ($checkout_error === '' && $requested_qty > $max_per_order) {
+        $qty_notice = 'Maximum ' . $max_per_order . ' tickets per order — quantity adjusted to ' . $quantity . '.';
+    }
 }
 
 $subtotal = $unit_price * $quantity;
@@ -983,6 +1016,13 @@ $conn->close();
             <div class="verify-banner success">
                 <i class="fa-solid fa-circle-check"></i>
                 <span>This email address is already verified. You can now complete your payment.</span>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($qty_notice !== ''): ?>
+            <div class="verify-banner error">
+                <i class="fa-solid fa-circle-info"></i>
+                <span><?php echo e($qty_notice); ?></span>
             </div>
         <?php endif; ?>
 

@@ -87,6 +87,12 @@ $has_order_status = columnExists(
     "status"
 );
 
+$has_order_payment_status = columnExists(
+    $conn,
+    "orders",
+    "payment_status"
+);
+
 $has_order_user_id = columnExists(
     $conn,
     "orders",
@@ -367,7 +373,9 @@ try {
 
     $notification_status_sql = $has_order_status
         ? "o.status AS order_status"
-        : "'Recorded' AS order_status";
+        : ($has_order_payment_status
+            ? "o.payment_status AS order_status"
+            : "'Recorded' AS order_status");
 
     $notification_id_sql = $has_order_id
         ? "o.id AS order_id"

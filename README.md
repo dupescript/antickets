@@ -84,10 +84,10 @@ antickets/
 2. **Create and import the database**:
    - Open `http://localhost/phpmyadmin/`.
    - Create a database named `user`.
-   - Import `user.sql` into `user`.
-3. **Configure Gmail SMTP (optional for local dev)**:
-   - Copy `includes/config.local.example.php` to `includes/config.local.php`.
-   - Keep local DB defaults (`localhost`, `root`, `""`, `user`, `3306`) and add your Gmail address + 16-character Google App Password.
+   - Import `user.sql` into `user` (**note:** `user.sql` contains `@example.com` synthetic demo data only; never import or commit real user records).
+3. **Configure DB, Canonical App URL, and Gmail SMTP (optional for local dev)**:
+   - Copy `includes/config.local.example.php` to `includes/config.local.php` (never edit tracked `includes/mail_config.php`).
+   - Keep local DB defaults (`localhost`, `root`, `""`, `user`, `3306`) and add your Gmail address + 16-character Google App Password (`ANTICKETS_SMTP_USER` / `ANTICKETS_SMTP_PASS`).
 4. **Run the app**:
    - Using PHP's built-in server from the repo root:
      ```powershell
@@ -119,6 +119,11 @@ antickets/
      define('ANTICKETS_DB_NAME', 'youraccount_antickets');
      define('ANTICKETS_DB_PORT', '3306');
 
+     // Strongly recommended in production to avoid Host-header link derivation:
+     define('ANTICKETS_APP_URL', 'https://youraccount.alwaysdata.net');
+     // Enable only if running behind a trusted reverse proxy terminating HTTPS:
+     // define('ANTICKETS_TRUST_PROXY', true);
+
      define('ANTICKETS_SMTP_HOST', 'smtp.gmail.com');
      define('ANTICKETS_SMTP_USER', 'your_email@gmail.com');
      define('ANTICKETS_SMTP_PASS', 'your_16_char_app_password');
@@ -127,14 +132,16 @@ antickets/
      define('ANTICKETS_FROM_EMAIL', ANTICKETS_SMTP_USER);
      define('ANTICKETS_FROM_NAME', 'ANTICKETS');
      ```
-4. **Secure the Default Admin Account**:
-   - `user.sql` seeds an initial admin account (`admin` / `1234`).
-   - Immediately log in at `/login.php` and change the password in `admin/adminaccount.php` (stored as a bcrypt hash via `password_hash()`).
+4. **Secure the Default Demo Admin Account**:
+   - `user.sql` seeds a demo-only admin account (`admin` / `1234`).
+   - Immediately log in at `/login.php` (which auto-upgrades the demo password to a `password_hash()` bcrypt digest) and change the password in `admin/adminaccount.php`.
 
 ---
 
 ## Security Notes
 
-- Never commit `includes/config.local.php` or real SMTP/DB credentials to Git (both `config.local.php` and `includes/config.local.php` are git-ignored).
-- Direct HTTP access to `includes/`, `docs/`, `user.sql`, `.git/`, and PHP execution inside `uploads/` are blocked by `.htaccess`.
+- **Never commit credentials:** `includes/mail_config.php` is a fail-closed loader with zero default credentials. Keep all real DB and SMTP secrets exclusively inside git-ignored `includes/config.local.php` or environment variables.
+- **Canonical URLs & Proxy Headers:** Set `ANTICKETS_APP_URL` in production so password-reset and verification links do not rely on `HTTP_HOST`. Forwarded headers (`X-Forwarded-Proto` / `X-Forwarded-Host`) are ignored unless `ANTICKETS_TRUST_PROXY` is explicitly enabled.
+- **Web Server Hardening:** Direct HTTP access to `includes/`, `docs/`, `user.sql`, `.git/`, and PHP execution inside `uploads/` are blocked via `.htaccess`. Because `.htaccess` requires Apache with `AllowOverride All`, also add a server-level deny rule for `/includes` and `/docs` in your Apache/vhost config when possible.
+- **Demo Data Only:** `user.sql` contains synthetic `@example.com` demo rows only.
 - Always rotate Gmail App Passwords if credentials are ever exposed in commit history.

@@ -26,7 +26,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['attendee_id'])) {
         die('Invalid security token.');
     }
     $aid = intval($_POST['attendee_id']);
-    $conn->query("UPDATE attendees SET status = IF(UPPER(status) = 'USED', 'UNUSED', 'USED') WHERE id = $aid AND event_id = $event_id");
+    if ($event_id > 0 && $aid > 0) {
+        $up = $conn->prepare("UPDATE attendees SET status = IF(UPPER(status) = 'USED', 'UNUSED', 'USED') WHERE id = ? AND event_id = ?");
+        if ($up) {
+            $up->bind_param("ii", $aid, $event_id);
+            $up->execute();
+            $up->close();
+        }
+    }
     header("Location: manage_attendees.php?id=" . $event_id);
     exit();
 }

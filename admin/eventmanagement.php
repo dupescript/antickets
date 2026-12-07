@@ -59,7 +59,7 @@ if ($result) {
 $recent_orders = [];
 try {
     $result = $conn->query("
-        SELECT o.id, e.title AS event_title, l.fullname AS user_name, o.status
+        SELECT o.id, e.title AS event_title, l.fullname AS user_name, o.payment_status AS status
         FROM orders o
         LEFT JOIN events e ON o.event_id = e.id
         LEFT JOIN login l ON o.user_id = l.id

@@ -64,11 +64,6 @@ if (!function_exists('antickets_db_connect')) {
     }
 }
 
-$host     = antickets_env('ANTICKETS_DB_HOST', 'localhost');
-$user     = antickets_env('ANTICKETS_DB_USER', 'root');
-$password = antickets_env('ANTICKETS_DB_PASS', '');
-$db       = antickets_env('ANTICKETS_DB_NAME', 'user');
-
 if (!defined('ANTICKETS_LAZY_DB')) {
     $data = antickets_db_connect();
 }

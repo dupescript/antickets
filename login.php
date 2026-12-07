@@ -24,8 +24,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         $db_password = (string)($row['password'] ?? '');
 
-        // Verify password: bcrypt/argon2 hashes use password_verify(); legacy plaintext uses hash_equals() and upgrades on login
-        $is_hashed = str_starts_with($db_password, '$2y$') || str_starts_with($db_password, '$argon2');
+        // Verify password: password_hash() digests use password_verify(); legacy plaintext uses hash_equals() and upgrades on login
+        $pw_info = password_get_info($db_password);
+        $is_hashed = ($pw_info['algo'] ?? null) !== null;
         $is_valid = $is_hashed
             ? password_verify($password, $db_password)
             : ($db_password !== '' && hash_equals($db_password, $password));

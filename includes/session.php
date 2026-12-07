@@ -3,12 +3,60 @@
  * Shared session cookie hardening and CSRF helpers for ANTICKETS.
  */
 
+if (!function_exists('antickets_is_trusted_proxy')) {
+    function antickets_is_trusted_proxy(): bool
+    {
+        $trustFlag = defined('ANTICKETS_TRUST_PROXY')
+            ? ANTICKETS_TRUST_PROXY
+            : getenv('ANTICKETS_TRUST_PROXY');
+
+        $enabled = is_bool($trustFlag)
+            ? $trustFlag
+            : in_array(strtolower(trim((string)$trustFlag)), ['1', 'true', 'yes', 'on'], true);
+
+        if (!$enabled) {
+            return false;
+        }
+
+        $list = defined('ANTICKETS_TRUSTED_PROXIES')
+            ? (string)ANTICKETS_TRUSTED_PROXIES
+            : (string)(getenv('ANTICKETS_TRUSTED_PROXIES') ?: '');
+
+        $list = trim($list);
+        if ($list === '') {
+            return true;
+        }
+
+        $remoteAddr = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        if ($remoteAddr === '') {
+            return false;
+        }
+
+        foreach (array_map('trim', explode(',', $list)) as $allowed) {
+            if ($allowed !== '' && $remoteAddr === $allowed) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
 if (!function_exists('antickets_is_https')) {
     function antickets_is_https(): bool
     {
-        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
-            || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && stripos((string)$_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') !== false);
+        ) {
+            return true;
+        }
+
+        if (antickets_is_trusted_proxy() && isset($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
+            $proto = strtolower(trim(explode(',', (string)$_SERVER['HTTP_X_FORWARDED_PROTO'], 2)[0]));
+            return $proto === 'https';
+        }
+
+        return false;
     }
 }
 
