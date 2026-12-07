@@ -14,6 +14,9 @@ define('ANTICKETS_DB_PASS', 'your_db_password');
 define('ANTICKETS_DB_NAME', 'youraccount_antickets');
 define('ANTICKETS_DB_PORT', '3306');
 
+// Optional canonical public URL (prevents Host header injection in emailed links)
+// define('ANTICKETS_APP_URL', 'https://youraccount.alwaysdata.net');
+
 // Gmail SMTP settings for email verification, password reset, and support replies
 define('ANTICKETS_SMTP_HOST', 'smtp.gmail.com');
 define('ANTICKETS_SMTP_USER', 'your_email@gmail.com');

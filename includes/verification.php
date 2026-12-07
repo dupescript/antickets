@@ -13,11 +13,20 @@ require_once __DIR__ . '/mail_config.php';
  */
 function antickets_app_base_url(): string
 {
+    if (defined('ANTICKETS_APP_URL') && trim((string)ANTICKETS_APP_URL) !== '') {
+        return rtrim(trim((string)ANTICKETS_APP_URL), '/');
+    }
+    $envUrl = getenv('ANTICKETS_APP_URL');
+    if ($envUrl !== false && trim($envUrl) !== '') {
+        return rtrim(trim((string)$envUrl), '/');
+    }
+
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
-        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && stripos($_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') !== false);
+        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && stripos((string)$_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') !== false);
     $scheme = $isHttps ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $rawHost = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+    $host = preg_match('/^[A-Za-z0-9.\-]+(:\d+)?$/', $rawHost) ? $rawHost : 'localhost';
     $base = rtrim(str_replace('\\', '/', dirname($_SERVER['PHP_SELF'] ?? '/')), '/');
     $base = preg_replace('#/(admin|includes)$#', '', $base);
 

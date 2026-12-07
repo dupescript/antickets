@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 if (!isset($_SESSION['username']) && !isset($_SESSION['id'])) {
     header("Location: login.php");

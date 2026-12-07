@@ -1,7 +1,7 @@
-
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 date_default_timezone_set('Asia/Manila');
 
@@ -11,8 +11,6 @@ date_default_timezone_set('Asia/Manila');
 
 require_once __DIR__ . '/../includes/config.php';
 $conn = antickets_db_connect();
-require_once __DIR__ . '/../includes/admin_guard.php';
-require_admin();
 
 /* =========================
    HELPER FUNCTION
@@ -451,6 +449,7 @@ button {
 
 .sidebar-logo img {
     width: 150px;
+    height: auto;
     max-height: 65px;
     object-fit: contain;
 }
@@ -498,7 +497,7 @@ button {
     font-size: 14px;
     border-radius: 9px;
     margin-bottom: 7px;
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .sidebar-menu a i {
@@ -535,6 +534,46 @@ button {
     align-items: center;
     justify-content: space-between;
     padding: 0 35px;
+}
+
+.topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.menu-toggle {
+    display: none;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--brown);
+    font-size: 18px;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.menu-toggle:hover {
+    background: #E8EFF6;
+}
+
+.menu-toggle:active {
+    transform: scale(0.97);
+}
+
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 42, 67, 0.45);
+    z-index: 200;
+}
+
+.sidebar-overlay.active {
+    display: block;
 }
 
 .topbar-title {
@@ -653,8 +692,8 @@ button {
     background: #E8EFF6;
     color: var(--brown);
     padding: 6px 12px;
-    border-radius: 20px;
-    font-size: 11px;
+    border-radius: 8px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -663,20 +702,25 @@ button {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    padding: 12px 18px;
+    min-height: 44px;
+    padding: 10px 18px;
     background: white;
     border: 1px solid var(--red);
     color: var(--red);
     border-radius: 9px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     white-space: nowrap;
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .logout-btn:hover {
     background: var(--red);
     color: white;
+}
+
+.logout-btn:active {
+    transform: scale(0.97);
 }
 
 /* =========================
@@ -756,14 +800,15 @@ button {
 
 .form-control {
     width: 100%;
-    height: 47px;
+    min-height: 47px;
     border: 1px solid var(--border);
     border-radius: 9px;
     background: #F4F7FA;
     color: var(--navy);
     padding: 0 15px;
-    font-size: 13px;
+    font-size: 14px;
     outline: none;
+    transition: border-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .form-control:focus {
@@ -797,17 +842,23 @@ button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 13px 22px;
+    min-height: 44px;
+    padding: 12px 22px;
     background: white;
     border: 1px solid var(--border);
     border-radius: 9px;
     color: var(--brown);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .cancel-btn:hover {
     background: #E8EFF6;
+}
+
+.cancel-btn:active {
+    transform: scale(0.97);
 }
 
 .save-btn {
@@ -815,17 +866,23 @@ button {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    padding: 13px 25px;
+    min-height: 44px;
+    padding: 12px 25px;
     border: none;
     border-radius: 9px;
     background: var(--red);
     color: white;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .save-btn:hover {
     background: #E67400;
+}
+
+.save-btn:active {
+    transform: scale(0.97);
 }
 
 /* =========================
@@ -864,42 +921,23 @@ button {
 }
 
 @media (max-width: 850px) {
+    .menu-toggle {
+        display: inline-flex;
+    }
+
     .sidebar {
-        width: 75px;
+        width: 250px;
+        z-index: 300;
+        transform: translateX(-100%);
+        transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
     }
 
-    .sidebar-logo {
-        padding: 12px;
-    }
-
-    .sidebar-logo img {
-        width: 50px;
-    }
-
-    .admin-profile {
-        justify-content: center;
-        padding: 20px 8px;
-    }
-
-    .admin-profile > div:last-child {
-        display: none;
-    }
-
-    .sidebar-menu a {
-        justify-content: center;
-        padding: 15px 10px;
-    }
-
-    .sidebar-menu a span {
-        display: none;
-    }
-
-    .sidebar-menu a i {
-        font-size: 21px;
+    .sidebar.open {
+        transform: translateX(0);
     }
 
     .main {
-        margin-left: 75px;
+        margin-left: 0;
     }
 
     .content {
@@ -925,6 +963,10 @@ button {
         grid-template-columns: 1fr;
     }
 
+    .form-control {
+        font-size: 16px;
+    }
+
     .form-card {
         padding: 20px;
     }
@@ -934,8 +976,18 @@ button {
     }
 
     .cancel-btn,
-    .save-btn {
+    .save-btn,
+    .logout-btn {
         width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }
 
@@ -949,10 +1001,10 @@ button {
      SIDEBAR
 ========================= -->
 
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
 
     <div class="sidebar-logo">
-        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo">
+        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo" width="150" height="45">
     </div>
 
     <div class="admin-profile">
@@ -1020,12 +1072,19 @@ button {
      MAIN
 ========================= -->
 
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
 <div class="main">
 
     <header class="topbar">
 
-        <div class="topbar-title">
-            Account Settings
+        <div class="topbar-left">
+            <button type="button" class="menu-toggle" id="sidebarToggle" aria-label="Toggle navigation" aria-expanded="false" onclick="toggleSidebar()">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="topbar-title">
+                Account Settings
+            </div>
         </div>
 
         <div class="topbar-right" style="display:flex;align-items:center;gap:22px;">
@@ -1323,6 +1382,24 @@ button {
     </main>
 
 </div>
+
+<script>
+function toggleSidebar() {
+    var sb = document.getElementById('sidebar');
+    var ov = document.getElementById('sidebarOverlay');
+    var btn = document.getElementById('sidebarToggle');
+    if (!sb || !ov) return;
+    var isOpen = sb.classList.toggle('open');
+    ov.classList.toggle('active', isOpen);
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        var sb = document.getElementById('sidebar');
+        if (sb && sb.classList.contains('open')) toggleSidebar();
+    }
+});
+</script>
 
 </body>
 </html>

@@ -1,6 +1,7 @@
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 $is_logged_in = isset($_SESSION['username']) || isset($_SESSION['user_id']) || isset($_SESSION['user']);
 
@@ -10,6 +11,10 @@ function e($value) {
 
 // Handle Form Submission before rendering HTML
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    if (!antickets_verify_csrf()) {
+        header("Location: create.php?error=" . urlencode('Invalid security token. Please refresh and try again.'));
+        exit();
+    }
 
     require_once __DIR__ . '/includes/config.php';
     $data = antickets_db_connect();
@@ -50,12 +55,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $usertype = "user";
         $email_verified = 0;
 
-        // 3. Insert user into 'login' table
+        // 3. Hash password and insert user into 'login' table
+        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
         $insert_stmt = mysqli_prepare($data, "INSERT INTO login (username, fullname, email, email_verified, password, usertype) VALUES (?, ?, ?, ?, ?, ?)");
-        mysqli_stmt_bind_param($insert_stmt, "sssiss", $username, $fullname, $email, $email_verified, $password, $usertype);
-
-        // Hash password before storing
-$password = password_hash($password, PASSWORD_DEFAULT);
+        mysqli_stmt_bind_param($insert_stmt, "sssiss", $username, $fullname, $email, $email_verified, $hashed_password, $usertype);
 
 if (mysqli_stmt_execute($insert_stmt)) {
             $new_user_id = (int)mysqli_insert_id($data);
@@ -367,6 +370,7 @@ $events_link = 'event.php';
             <?php endif; ?>
 
             <form action="create.php" method="POST" id="signupForm">
+                <?php echo antickets_csrf_field(); ?>
 
                 <div class="form-group">
                     <label for="username">Username</label>

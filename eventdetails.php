@@ -1,6 +1,7 @@
 <?php 
 ob_start(); 
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 date_default_timezone_set("Asia/Manila");
 
@@ -60,7 +61,7 @@ $artist = $event["artist"] ?? $event["artist_team"] ?? "";
 $legend_items = [];
 
 // Fetch ticket types set by admin for this event
-$tt_stmt = $conn->prepare("SELECT ticket_name, price FROM ticket_types WHERE event_id = ? ORDER BY price DESC");
+$tt_stmt = $conn->prepare("SELECT ticket_name, price FROM ticket_types WHERE event_id = ? AND UPPER(IFNULL(status, 'AVAILABLE')) = 'AVAILABLE' AND available_quantity > 0 ORDER BY price DESC");
 $tt_stmt->bind_param("i", $event['id']);
 $tt_stmt->execute();
 $db_ticket_types = $tt_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -291,7 +292,8 @@ img {
     align-items: center;
     gap: 10px;
     width: 235px;
-    height: 41px;
+    min-height: 44px;
+    height: 44px;
     padding: 0 15px;
     border-radius: 8px;
     background: rgba(255,255,255,.10);
@@ -329,6 +331,9 @@ img {
 .nav-notification {
     display: flex;
     align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
     color: #fff;
     background: none;
     border: none;
@@ -409,27 +414,29 @@ img {
     align-items: center;
     justify-content: center;
     gap: 9px;
-    padding: 12px 18px;
+    min-height: 44px;
+    padding: 10px 18px;
     border-radius: 8px;
     background: var(--yellow);
     color: var(--navy);
     font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
-    transition: .2s;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
 }
 
 .login-btn:hover {
     background: #FF8A00;
     transform: translateY(-1px);
 }
+.login-btn:active { transform: scale(0.97); }
 
 .mobile-menu-btn {
     display: none;
     align-items: center;
     justify-content: center;
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     border: 1px solid rgba(255,255,255,.25);
     border-radius: 8px;
     background: transparent;
@@ -682,6 +689,7 @@ img {
 
 .price-item span {
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
     color: var(--red);
 }
 
@@ -721,6 +729,7 @@ img {
     justify-content: center;
     gap: 10px;
     width: 100%;
+    min-height: 48px;
     padding: 16px;
     background: var(--red);
     color: white;
@@ -729,14 +738,14 @@ img {
     font-weight: 800;
     letter-spacing: 1px;
     text-transform: uppercase;
-    transition: background .2s, transform .2s;
-    box-shadow: 0 4px 14px rgba(179,30,43,.25);
+    transition: background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .btn-avail:hover {
     background: var(--red-dark);
     transform: translateY(-2px);
 }
+.btn-avail:active { transform: scale(0.97); }
 
 /* =========================================
    FOOTER
@@ -784,7 +793,7 @@ img {
     color: #B9C2D0;
     font-size: 12px;
     margin-bottom: 15px;
-    transition: .2s;
+    transition: color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .footer-column a:hover {
@@ -836,6 +845,7 @@ img {
     .nav-link { padding: 13px 0; }
     .nav-actions { order: 4; flex-wrap: wrap; padding: 8px 0 12px; }
     .nav-search { flex: 1; min-width: 180px; }
+    .nav-search input { font-size: 16px; }
     .footer-inner { gap: 30px; }
 }
 
@@ -846,6 +856,14 @@ img {
     .footer-inner { grid-template-columns: 1fr 1fr; gap: 35px 20px; }
     .footer-brand { grid-column: 1 / -1; }
     .footer-bottom-inner { flex-direction: column; align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
 }
 
 </style>
@@ -863,7 +881,7 @@ img {
     <div class="navbar-inner">
 
         <a href="<?php echo $home_page; ?>" class="logo">
-            <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
+            <img src="assets/images/antickets_logo.png" alt="ANTICKETS" width="140" height="44">
         </a>
 
         <button
@@ -899,6 +917,7 @@ img {
                     type="search"
                     id="topNavSearch"
                     placeholder="Search events..."
+                    aria-label="Search events"
                     autocomplete="off"
                 >
 
@@ -1042,9 +1061,9 @@ img {
 
                 <div class="map-container">
                     <?php if ($category === 'SPORTS'): ?>
-                        <img src="assets/images/sports_map.png" alt="Sports Seating Layout" onerror="this.src='assets/images/price_legend.png'">
+                        <img src="assets/images/sports_map.png" alt="Sports Seating Layout" width="498" height="395" onerror="this.src='assets/images/price_legend.png'">
                     <?php else: ?>
-                        <img src="assets/images/concert_map_transparent.png" alt="Concert Seating Layout" onerror="this.src='assets/images/price_legend.png'">
+                        <img src="assets/images/concert_map_transparent.png" alt="Concert Seating Layout" width="645" height="515" onerror="this.src='assets/images/price_legend.png'">
                     <?php endif; ?>
                 </div>
 

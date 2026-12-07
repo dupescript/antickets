@@ -1,6 +1,7 @@
 <?php 
 ob_start(); 
-session_start();
+require_once __DIR__ . '/includes/config.php';
+antickets_session_start();
 
 date_default_timezone_set("Asia/Manila");
 
@@ -8,7 +9,6 @@ date_default_timezone_set("Asia/Manila");
    DATABASE CONNECTION
 ========================================= */
 
-require_once __DIR__ . '/includes/config.php';
 $conn = antickets_db_connect();
 
 /* =========================================
@@ -308,7 +308,7 @@ img {
     align-items: center;
     gap: 10px;
     width: 235px;
-    height: 41px;
+    min-height: 44px;
     padding: 0 15px;
     border-radius: 8px;
     background: rgba(255,255,255,.10);
@@ -330,7 +330,7 @@ img {
     border: none;
     outline: none;
     color: white;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .nav-search input::placeholder {
@@ -426,27 +426,29 @@ img {
     align-items: center;
     justify-content: center;
     gap: 9px;
-    padding: 12px 18px;
+    min-height: 44px;
+    padding: 10px 18px;
     border-radius: 8px;
     background: var(--yellow);
     color: var(--navy);
     font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
-    transition: .2s;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
 }
 
 .login-btn:hover {
     background: #FF8A00;
     transform: translateY(-1px);
 }
+.login-btn:active { transform: scale(0.97); }
 
 .mobile-menu-btn {
     display: none;
     align-items: center;
     justify-content: center;
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     border: 1px solid rgba(255,255,255,.25);
     border-radius: 8px;
     background: transparent;
@@ -559,7 +561,8 @@ img {
 }
 
 .pill-btn {
-    padding: 8px 18px;
+    min-height: 44px;
+    padding: 10px 18px;
     border-radius: 6px;
     border: 1px solid var(--border);
     background: var(--background);
@@ -567,8 +570,9 @@ img {
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.5px;
-    transition: .2s;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
+.pill-btn:active { transform: scale(0.97); }
 
 .pill-btn:hover,
 .pill-btn.active {
@@ -587,6 +591,7 @@ img {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-height: 44px;
     padding: 8px 14px;
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -601,7 +606,7 @@ img {
     background: transparent;
     outline: none;
     color: var(--navy);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
 }
@@ -633,14 +638,14 @@ img {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    transition: transform .25s, box-shadow .25s;
+    transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
     position: relative;
     cursor: pointer;
 }
 
 .event-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 15px 35px rgba(17,30,58,.09);
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px rgba(17,30,58,.08);
 }
 
 .event-image {
@@ -655,7 +660,7 @@ img {
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform .4s;
+    transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .event-card:hover .event-image img {
@@ -760,6 +765,7 @@ img {
 .event-price {
     font-size: 17px;
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
     color: var(--navy);
 }
 
@@ -940,7 +946,7 @@ img {
     color: #B9C2D0;
     font-size: 12px;
     margin-bottom: 15px;
-    transition: .2s;
+    transition: color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .footer-column a:hover {
@@ -994,6 +1000,8 @@ img {
     .nav-link.active::after { width: 35px; }
     .nav-actions { order: 4; flex-wrap: wrap; padding: 8px 0 12px; }
     .nav-search { flex: 1; min-width: 180px; }
+    .nav-search input,
+    .date-filter-box input[type="date"] { font-size: 16px; }
     .filter-bar { flex-direction: column; align-items: stretch; }
     .footer-inner { gap: 30px; }
 }
@@ -1008,6 +1016,14 @@ img {
     .footer-inner { grid-template-columns: 1fr 1fr; gap: 35px 20px; }
     .footer-brand { grid-column: 1 / -1; }
     .footer-bottom-inner { flex-direction: column; align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
 }
 
 </style>
@@ -1025,7 +1041,7 @@ img {
     <div class="navbar-inner">
 
         <a href="<?php echo $home_page; ?>" class="logo">
-            <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
+            <img src="assets/images/antickets_logo.png" alt="ANTICKETS" width="140" height="44">
         </a>
 
         <button
@@ -1061,6 +1077,7 @@ img {
                     type="search"
                     id="topNavSearch"
                     placeholder="Search events..."
+                    aria-label="Search events"
                     autocomplete="off"
                 >
 
@@ -1531,7 +1548,7 @@ window.addEventListener('click', function(event) {
    LIVE FILTERING & SEARCH
 ========================================= */
 
-let currentCategory = '<?php echo $selected_category; ?>';
+let currentCategory = <?php echo json_encode($selected_category, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
 function selectCategory(category, btnElement) {
     currentCategory = category.toUpperCase();

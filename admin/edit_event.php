@@ -1,15 +1,13 @@
-
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 date_default_timezone_set('Asia/Manila');
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 require_once __DIR__ . '/../includes/config.php';
 $conn = antickets_db_connect();
-require_once __DIR__ . '/../includes/admin_guard.php';
-require_admin();
 
 function e($value) {
     return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
@@ -418,7 +416,7 @@ button {cursor:pointer}
     padding:15px 25px;
     border-bottom:1px solid rgba(255,255,255,.12);
 }
-.sidebar-logo img {width:150px;max-height:65px;object-fit:contain}
+.sidebar-logo img {width:150px;height:auto;max-height:65px;object-fit:contain}
 .admin-profile {
     display:flex;align-items:center;gap:13px;
     padding:25px 20px;
@@ -437,7 +435,7 @@ button {cursor:pointer}
     display:flex;align-items:center;gap:15px;
     padding:15px 17px;color:#E8EFF6;
     font-size:14px;border-radius:9px;
-    margin-bottom:7px;transition:.2s;
+    margin-bottom:7px;transition:background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 .sidebar-menu a i {width:20px;font-size:18px;text-align:center}
 .sidebar-menu a:hover {background:rgba(255,255,255,.12)}
@@ -455,14 +453,31 @@ button {cursor:pointer}
     justify-content:space-between;padding:0 35px;
     position:sticky;top:0;z-index:90;
 }
+.topbar-left {display:flex;align-items:center;gap:12px}
+.menu-toggle {
+    display:none;width:44px;height:44px;
+    align-items:center;justify-content:center;
+    background:transparent;border:1px solid var(--border);
+    border-radius:10px;color:var(--brown);font-size:18px;
+    transition:background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+.menu-toggle:hover {background:#E8EFF6}
+.menu-toggle:active {transform:scale(.97)}
+.sidebar-overlay {
+    display:none;position:fixed;inset:0;
+    background:rgba(16,42,67,.45);z-index:200;
+}
+.sidebar-overlay.active {display:block}
 .topbar-title {font-size:16px;font-weight:700;color:var(--brown)}
 .topbar-right {display:flex;align-items:center;gap:28px}
 .topbar-admin {
     display:flex;align-items:center;gap:12px;
     border:0;background:transparent;
-    border-radius:10px;padding:5px 8px;
+    border-radius:10px;min-height:44px;padding:6px 10px;
     font-size:14px;font-weight:600;color:var(--navy);
+    transition:background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
+.topbar-admin:active {transform:scale(.97)}
 .topbar-admin:hover,.topbar-admin.active {background:#E8EFF6}
 .topbar-avatar {
     width:35px;height:35px;border-radius:50%;
@@ -495,16 +510,19 @@ button {cursor:pointer}
 .admin-menu-link {
     display:flex;align-items:center;gap:12px;
     padding:15px 19px;font-size:13px;font-weight:600;
+    transition:background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 .admin-menu-link i {width:18px;color:var(--brown)}
 .admin-menu-link:hover {background:#F4F7FA}
 .logout-link,.logout-link i {color:var(--red)}
 .notification {
-    width:42px;height:42px;border:0;background:transparent;
+    width:44px;height:44px;min-width:44px;min-height:44px;border:0;background:transparent;
     border-radius:10px;color:var(--brown);font-size:20px;
     display:flex;align-items:center;justify-content:center;
+    transition:background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 .notification:hover {background:#E8EFF6}
+.notification:active {transform:scale(.97)}
 
 /* CONTENT */
 .content {padding:35px;max-width:1600px;margin:auto}
@@ -523,11 +541,13 @@ button {cursor:pointer}
 .page-heading p {font-size:14px;color:var(--muted)}
 .back-btn {
     display:inline-flex;align-items:center;gap:10px;
-    padding:13px 20px;background:white;
+    min-height:44px;padding:10px 20px;background:white;
     border:1px solid var(--border);border-radius:9px;
-    color:var(--brown);font-size:13px;font-weight:700;
+    color:var(--brown);font-size:14px;font-weight:700;
+    transition:background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 .back-btn:hover {background:#E8EFF6}
+.back-btn:active {transform:scale(.97)}
 
 /* EVENT SUMMARY */
 .event-summary {
@@ -575,11 +595,11 @@ button {cursor:pointer}
     font-size:13px;font-weight:700;color:var(--brown);
 }
 .form-control {
-    width:100%;height:46px;
+    width:100%;min-height:46px;
     border:1px solid var(--border);border-radius:9px;
     background:#F4F7FA;color:var(--navy);
-    padding:0 14px;font-size:13px;outline:none;
-    transition:.2s;
+    padding:0 14px;font-size:14px;outline:none;
+    transition:border-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),box-shadow 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 .form-control:focus {
     border-color:var(--red);background:white;
@@ -598,12 +618,14 @@ textarea.form-control {
 .ticket-fields {display:flex;flex-direction:column;gap:20px}
 .save-ticket-btn {
     display:inline-flex;align-items:center;
-    justify-content:center;gap:9px;
-    padding:13px 20px;background:var(--navy);
+    justify-content:center;gap:9px;min-height:44px;
+    padding:12px 20px;background:var(--navy);
     border:0;border-radius:9px;color:white;
-    font-size:13px;font-weight:700;
+    font-size:14px;font-weight:700;
+    transition:background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 .save-ticket-btn:hover {background:#24385E}
+.save-ticket-btn:active {transform:scale(.97)}
 .image-preview {
     width:100%;height:230px;
     border:1px dashed var(--tan);
@@ -629,7 +651,7 @@ textarea.form-control {
 }
 .ticket-table td {
     padding:14px;border-bottom:1px solid var(--border);
-    font-size:13px;
+    font-size:13px;font-variant-numeric:tabular-nums;
 }
 .table-wrapper {overflow-x:auto}
 
@@ -639,17 +661,23 @@ textarea.form-control {
     gap:12px;margin-bottom:25px;
 }
 .cancel-btn {
-    padding:13px 22px;border:1px solid var(--border);
+    display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+    padding:12px 22px;border:1px solid var(--border);
     background:white;color:var(--brown);
-    border-radius:9px;font-size:13px;font-weight:700;
+    border-radius:9px;font-size:14px;font-weight:700;
+    transition:background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
+.cancel-btn:hover {background:#E8EFF6}
+.cancel-btn:active {transform:scale(.97)}
 .save-btn {
-    display:inline-flex;align-items:center;gap:10px;
-    padding:13px 25px;border:0;border-radius:9px;
+    display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;
+    padding:12px 25px;border:0;border-radius:9px;
     background:var(--red);color:white;
-    font-size:13px;font-weight:700;
+    font-size:14px;font-weight:700;
+    transition:background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1),transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 .save-btn:hover {background:#E67400}
+.save-btn:active {transform:scale(.97)}
 .notice {
     padding:15px 18px;border-radius:10px;
     margin-bottom:22px;font-size:13px;font-weight:600;
@@ -661,14 +689,14 @@ textarea.form-control {
     .ticket-layout {grid-template-columns:1fr}
 }
 @media(max-width:850px) {
-    .sidebar {width:75px}
-    .sidebar-logo {padding:12px}
-    .sidebar-logo img {width:50px}
-    .admin-profile {justify-content:center;padding:20px 8px}
-    .admin-profile>div:last-child {display:none}
-    .sidebar-menu a span {display:none}
-    .sidebar-menu a {justify-content:center}
-    .main {margin-left:75px}
+    .menu-toggle {display:inline-flex}
+    .sidebar {
+        width:250px;z-index:300;
+        transform:translateX(-100%);
+        transition:transform 240ms cubic-bezier(.32,.72,0,1);
+    }
+    .sidebar.open {transform:translateX(0)}
+    .main {margin-left:0}
     .content {padding:22px}
     .form-grid {grid-template-columns:1fr}
     .form-group.full {grid-column:auto}
@@ -679,7 +707,17 @@ textarea.form-control {
     .page-heading h1 {font-size:27px}
     .form-card {padding:18px}
     .content {padding:15px}
-    .form-actions {flex-wrap:wrap}
+    .form-control {font-size:16px}
+    .form-actions {flex-direction:column}
+    .cancel-btn,.save-btn,.back-btn,.save-ticket-btn {width:100%;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce) {
+    *,*::before,*::after {
+        animation-duration:.01ms!important;
+        animation-iteration-count:1!important;
+        transition-duration:.01ms!important;
+        scroll-behavior:auto!important;
+    }
 }
 </style>
 </head>
@@ -687,9 +725,9 @@ textarea.form-control {
 <body>
 
 <!-- SIDEBAR -->
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
     <div class="sidebar-logo">
-        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS">
+        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS" width="150" height="45">
     </div>
 
     <a href="adminaccount.php" class="admin-profile">
@@ -724,15 +762,22 @@ textarea.form-control {
     </nav>
 </aside>
 
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
 <div class="main">
 
 <!-- TOPBAR -->
 <header class="topbar">
-    <div class="topbar-title">Event Management / Edit Event</div>
+    <div class="topbar-left">
+        <button type="button" class="menu-toggle" id="sidebarToggle" aria-label="Toggle navigation" aria-expanded="false" onclick="toggleSidebar()">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="topbar-title">Event Management / Edit Event</div>
+    </div>
 
     <div class="topbar-right">
         <a href="eventmanagement.php?open=notif" class="notification"
-           title="Notifications">
+           title="Notifications" aria-label="Notifications">
             <i class="fa-solid fa-bell"></i>
         </a>
 
@@ -1154,6 +1199,22 @@ document.getElementById("saveTicketButton").addEventListener("click", function()
 document.getElementById("mainEventForm").addEventListener("submit", function() {
     if (document.getElementById("form_action").value !== "save_ticket_category") {
         document.getElementById("form_action").value = "save_event_changes";
+    }
+});
+
+function toggleSidebar() {
+    var sb = document.getElementById("sidebar");
+    var ov = document.getElementById("sidebarOverlay");
+    var btn = document.getElementById("sidebarToggle");
+    if (!sb || !ov) return;
+    var isOpen = sb.classList.toggle("open");
+    ov.classList.toggle("active", isOpen);
+    if (btn) btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+}
+document.addEventListener("keydown", function(event) {
+    if (event.key === "Escape") {
+        var sb = document.getElementById("sidebar");
+        if (sb && sb.classList.contains("open")) toggleSidebar();
     }
 });
 </script>

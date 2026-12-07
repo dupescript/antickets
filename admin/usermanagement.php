@@ -1,7 +1,7 @@
-
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 /* =========================
    DATABASE CONNECTION
@@ -9,12 +9,6 @@ session_start();
 
 require_once __DIR__ . '/../includes/config.php';
 $conn = antickets_db_connect();
-
-/* =========================
-   ADMIN AUTH GUARD
-========================= */
-require_once __DIR__ . '/../includes/admin_guard.php';
-require_admin();
 
 date_default_timezone_set('Asia/Manila');
 
@@ -271,8 +265,32 @@ button {
     font-size: 14px;
     border-radius: 9px;
     margin-bottom: 7px;
-    transition: 0.2s;
+    transition: background-color 150ms ease, color 150ms ease;
 }
+
+.menu-toggle {
+    display: none;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 9px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 18px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 42, 67, 0.45);
+    z-index: 200;
+}
+.sidebar-overlay.show { display: block; }
 
 .sidebar-menu a i {
     width: 20px;
@@ -701,8 +719,32 @@ button {
     font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
-    transition: 0.2s;
+    transition: background-color 150ms ease, color 150ms ease;
 }
+
+.menu-toggle {
+    display: none;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 9px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 18px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 42, 67, 0.45);
+    z-index: 200;
+}
+.sidebar-overlay.show { display: block; }
 
 .view-btn:hover {
     background: #E67400;
@@ -748,63 +790,50 @@ button {
 
 @media (max-width: 850px) {
     .sidebar {
-        width: 75px;
+        z-index: 300;
+        transform: translateX(-100%);
+        transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
     }
 
-    .sidebar-logo {
-        padding: 12px;
+    .sidebar.open {
+        transform: translateX(0);
     }
 
-    .sidebar-logo img {
-        width: 50px;
-    }
-
-    .admin-profile {
-        justify-content: center;
-        padding: 20px 8px;
-    }
-
-    .admin-profile > div:last-child {
-        display: none;
-    }
-
-    .sidebar-menu a {
-        justify-content: center;
-        padding: 15px 10px;
-    }
-
-    .sidebar-menu a span {
-        display: none;
-    }
-
-    .sidebar-menu a i {
-        font-size: 21px;
+    .menu-toggle {
+        display: inline-flex;
     }
 
     .main {
-        margin-left: 75px;
+        margin-left: 0;
     }
 
     .content {
-        padding: 25px 20px;
+        padding: 24px 16px;
     }
 
     .stats-grid {
         grid-template-columns: 1fr;
     }
+
+    .search-input,
+    .status-select {
+        font-size: 16px;
+        min-height: 44px;
+    }
 }
 
 @media (max-width: 600px) {
     .topbar {
-        padding: 0 18px;
+        padding: 0 16px;
+        gap: 12px;
     }
 
     .topbar-right {
-        gap: 15px;
+        gap: 12px;
     }
 
     .page-heading h1 {
-        font-size: 27px;
+        font-size: 26px;
     }
 
     .users-section {
@@ -826,7 +855,7 @@ button {
 }
 
 @media (max-width: 700px) {
-    .table-wrapper { overflow: visible; }
+    .table-wrapper { overflow-x: auto; }
 
     .users-table {
         min-width: 0;
@@ -899,6 +928,15 @@ button {
     .users-table td.empty-state::before { content: none; }
 }
 
+.stat-info h2 { font-family: 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; }
+.users-table td { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
 </style>
 
 </head>
@@ -973,14 +1011,20 @@ button {
      MAIN CONTENT
 ========================= -->
 
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="document.querySelector('.sidebar').classList.remove('open');this.classList.remove('show');"></div>
 <div class="main">
 
     <!-- TOP NAVIGATION -->
 
     <header class="topbar">
 
-        <div class="topbar-title">
-            User Management
+        <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="document.querySelector('.sidebar').classList.toggle('open');document.getElementById('sidebarOverlay').classList.toggle('show');">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="topbar-title">
+                User Management
+            </div>
         </div>
 
         <div class="topbar-right">

@@ -1,11 +1,10 @@
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 require_once __DIR__ . '/../includes/config.php';
 $conn = antickets_db_connect();
-require_once __DIR__ . '/../includes/admin_guard.php';
-require_admin();
 require_once __DIR__ . '/../includes/mail_config.php';
 
 function e($value) {
@@ -14,6 +13,10 @@ function e($value) {
 
 /* ===== SEND REPLY TO USER ===== */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_reply'], $_POST['message_id'], $_POST['reply'])) {
+    if (!antickets_verify_csrf()) {
+        http_response_code(403);
+        die('Invalid security token.');
+    }
     $rid = (int)$_POST['message_id'];
     $reply = trim($_POST['reply']);
     $rs = $conn->prepare("SELECT name, email, subject FROM support_messages WHERE id = ? LIMIT 1");
@@ -47,6 +50,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_reply'], $_POST[
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['message_id'], $_POST['new_status'])) {
+    if (!antickets_verify_csrf()) {
+        http_response_code(403);
+        die('Invalid security token.');
+    }
     $id = (int)$_POST['message_id'];
     $status = $_POST['new_status'];
     $allowed = ['Open', 'Ongoing', 'Resolved'];
@@ -103,7 +110,7 @@ if (isset($_GET['reply'])) {
         :root { --navy:#102A43; --blue:#1976D2; --orange:#FF8A00; --bg:#F4F7FA; --border:#D9E2EC; --muted:#627D98; --text:#243B53; }
         * { box-sizing:border-box; margin:0; padding:0; }
         body { font-family:"DM Sans",sans-serif; background:var(--bg); color:var(--text); }
-        .sidebar { width:250px; height:100vh; position:fixed; top:0; left:0; background:var(--navy); color:#fff; display:flex; flex-direction:column; z-index:300; transition:transform .25s ease; }
+        .sidebar { width:250px; height:100vh; position:fixed; top:0; left:0; background:var(--navy); color:#fff; display:flex; flex-direction:column; z-index:300; transition:transform 240ms cubic-bezier(0.32, 0.72, 0, 1); }
         .sidebar-logo { height:90px; display:flex; align-items:center; padding:15px 25px; border-bottom:1px solid rgba(255,255,255,.12); }
         .sidebar-logo img { width:150px; max-height:65px; object-fit:contain; }
         .admin-profile { display:flex; align-items:center; gap:13px; padding:25px 20px; border-bottom:1px solid rgba(255,255,255,.12); }
@@ -111,12 +118,12 @@ if (isset($_GET['reply'])) {
         .profile-name { font-weight:700; font-size:16px; }
         .profile-role { font-size:12px; color:#B9C2D0; margin-top:4px; }
         .sidebar-menu { padding:20px 12px; }
-        .sidebar-menu a { display:flex; align-items:center; gap:15px; padding:15px 17px; color:#E7EAF1; font-size:14px; border-radius:9px; margin-bottom:7px; transition:.2s; text-decoration:none; }
+        .sidebar-menu a { display:flex; align-items:center; gap:15px; padding:15px 17px; color:#E7EAF1; font-size:14px; border-radius:9px; margin-bottom:7px; transition:background-color 150ms ease, color 150ms ease; text-decoration:none; }
         .sidebar-menu a i { width:20px; font-size:18px; text-align:center; }
         .sidebar-menu a:hover { background:rgba(255,255,255,.12); }
         .sidebar-menu a.active { background:#F4F7FA; color:var(--navy); font-weight:700; border-left:4px solid var(--orange); }
         .main { margin-left:250px; min-height:100vh; }
-        .menu-toggle { display:none; width:40px; height:40px; border:none; border-radius:9px; background:var(--navy); color:#fff; font-size:17px; cursor:pointer; align-items:center; justify-content:center; }
+        .menu-toggle { display:none; width:44px; height:44px; border:none; border-radius:9px; background:var(--navy); color:#fff; font-size:17px; cursor:pointer; align-items:center; justify-content:center; }
         .sidebar-overlay { display:none; position:fixed; inset:0; background:rgba(16,42,67,.45); z-index:200; }
         .topbar { height:75px; background:#F4F7FA; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:14px; padding:0 35px; }
         .topbar-left { display:flex; align-items:center; gap:12px; min-width:0; }
@@ -129,9 +136,9 @@ if (isset($_GET['reply'])) {
         .stats { display:flex; gap:12px; margin-bottom:18px; flex-wrap:wrap; }
         .stat { background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px 18px; min-width:140px; }
         .stat span { display:block; font-size:12px; color:var(--muted); font-weight:700; text-transform:uppercase; }
-        .stat strong { font-size:26px; color:var(--navy); }
+        .stat strong { font-size:26px; color:var(--navy); font-variant-numeric:tabular-nums; }
         .filters { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
-        .filters a { padding:9px 14px; border-radius:8px; border:1px solid var(--border); background:#fff; color:var(--navy); text-decoration:none; font-weight:700; font-size:13px; }
+        .filters a { min-height:44px; display:inline-flex; align-items:center; padding:9px 14px; border-radius:8px; border:1px solid var(--border); background:#fff; color:var(--navy); text-decoration:none; font-weight:700; font-size:13px; }
         .filters a.active { background:var(--navy); color:#fff; border-color:var(--navy); }
         .card { background:#fff; border:1px solid var(--border); border-radius:14px; overflow:hidden; }
         table { width:100%; border-collapse:collapse; }
@@ -144,15 +151,17 @@ if (isset($_GET['reply'])) {
         .msg { max-width:420px; white-space:pre-wrap; color:#334E68; }
         select, button { font:inherit; }
         .actions { display:flex; gap:8px; align-items:center; }
-        .actions select { padding:8px 10px; border:1px solid var(--border); border-radius:8px; }
-        .actions button { padding:8px 12px; border:none; border-radius:8px; background:var(--blue); color:#fff; font-weight:700; cursor:pointer; }
+        .actions select { min-height:44px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:16px; }
+        .actions button { min-height:44px; padding:8px 14px; border:none; border-radius:8px; background:var(--blue); color:#fff; font-weight:700; cursor:pointer; transition:background-color 150ms ease, transform 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+        .actions button:active { transform:scale(0.97); }
         .empty { padding:28px; color:var(--muted); text-align:center; }
         .notice { padding:12px 16px; border-radius:10px; margin-bottom:16px; font-size:14px; font-weight:700; }
         .notice.ok { background:#D1FAE5; color:#065F46; border:1px solid #34D399; }
         .notice.err { background:#FFE9D6; color:#92400E; border:1px solid #FF8A00; }
         .reply-box { margin-top:12px; min-width:260px; }
-        .reply-box textarea { width:100%; min-height:70px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font:inherit; font-size:13px; resize:vertical; color:var(--text); }
-        .reply-box button { margin-top:8px; padding:8px 12px; border:none; border-radius:8px; background:var(--orange); color:#102A43; font-weight:800; cursor:pointer; }
+        .reply-box textarea { width:100%; min-height:70px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font:inherit; font-size:16px; resize:vertical; color:var(--text); }
+        .reply-box button { min-height:44px; margin-top:8px; padding:8px 14px; border:none; border-radius:8px; background:var(--orange); color:#102A43; font-weight:800; cursor:pointer; transition:transform 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+        .reply-box button:active { transform:scale(0.97); }
         .reply-history { margin-top:10px; border-top:1px dashed var(--border); padding-top:8px; }
         .reply-history .r { font-size:12px; color:#334E68; background:#F8FAFC; border-radius:8px; padding:8px 10px; margin-top:6px; white-space:pre-wrap; }
         .reply-history .r strong { color:var(--navy); }
@@ -183,6 +192,9 @@ if (isset($_GET['reply'])) {
             .topbar-right { gap:10px; }
             td::before { flex-basis:90px; font-size:10px; }
             .stat span { font-size:10px; }
+        }
+        @media (prefers-reduced-motion:reduce) {
+            *, *::before, *::after { scroll-behavior:auto !important; transition-duration:0.01ms !important; animation-duration:0.01ms !important; }
         }
     </style>
 </head>
@@ -254,8 +266,9 @@ if (isset($_GET['reply'])) {
                         <td data-label="Reply / History">
                             <div class="reply-box">
                                 <form method="POST">
+                                    <?php echo antickets_csrf_field(); ?>
                                     <input type="hidden" name="message_id" value="<?php echo (int)$row['id']; ?>">
-                                    <textarea name="reply" placeholder="Type your reply to this user..." required></textarea>
+                                    <textarea name="reply" placeholder="Type your reply to this user..." aria-label="Reply to user" required></textarea>
                                     <button type="submit" name="send_reply" value="1"><i class="fa-solid fa-paper-plane"></i> Send Reply</button>
                                 </form>
                                 <?php if (!empty($repliesByMessage[(int)$row['id']])): ?>
@@ -269,8 +282,9 @@ if (isset($_GET['reply'])) {
                         </td>
                         <td data-label="Action">
                             <form method="POST" class="actions">
+                                <?php echo antickets_csrf_field(); ?>
                                 <input type="hidden" name="message_id" value="<?php echo (int)$row['id']; ?>">
-                                <select name="new_status">
+                                <select name="new_status" aria-label="Message status">
                                     <?php foreach (['Open','Ongoing','Resolved'] as $opt): ?>
                                         <option value="<?php echo $opt; ?>" <?php echo $st === $opt ? 'selected' : ''; ?>><?php echo $opt; ?></option>
                                     <?php endforeach; ?>

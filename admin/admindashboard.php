@@ -1,7 +1,7 @@
-
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 /* =========================
    DATABASE CONNECTION
@@ -9,12 +9,6 @@ session_start();
 
 require_once __DIR__ . '/../includes/config.php';
 $conn = antickets_db_connect();
-
-/* =========================
-   ADMIN AUTH GUARD
-========================= */
-require_once __DIR__ . '/../includes/admin_guard.php';
-require_admin();
 
 function e($value) {
     return htmlspecialchars(
@@ -27,18 +21,6 @@ function e($value) {
 /* =========================
    PASSWORD RESET REQUESTS
 ========================= */
-
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["reset_id"])) {
-    $action = $_POST["reset_action"] ?? "";
-    $new_status = $action === "approve" ? "approved" : ($action === "dismiss" ? "dismissed" : ($action === "ack" ? "acknowledged" : "rejected"));
-    $from_status = in_array($action, ["dismiss", "ack"], true) ? "completed" : "pending";
-    $stmt = $conn->prepare("UPDATE password_resets SET status = ? WHERE id = ? AND status = ?");
-    $rid = (int)$_POST["reset_id"];
-    $stmt->bind_param("sis", $new_status, $rid, $from_status);
-    $stmt->execute();
-    header("Location: admindashboard.php");
-    exit;
-}
 
 $pending_resets = [];
 $result = $conn->query("
@@ -216,8 +198,32 @@ a:focus-visible {
     color: white;
     display: flex;
     flex-direction: column;
-    z-index: 100;
+    z-index: 300;
+    transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
 }
+
+.menu-toggle {
+    display: none;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 9px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 18px;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 42, 67, 0.45);
+    z-index: 200;
+}
+.sidebar-overlay.show { display: block; }
 
 .sidebar-logo {
     height: 90px;
@@ -276,7 +282,7 @@ a:focus-visible {
     font-size: 14px;
     border-radius: 9px;
     margin-bottom: 7px;
-    transition: 0.2s;
+    transition: background-color 150ms ease, color 150ms ease;
 }
 
 .sidebar-menu a i {
@@ -340,8 +346,8 @@ a:focus-visible {
 }
 
 .notification {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     background: transparent;
     border: none;
     border-radius: 10px;
@@ -351,7 +357,7 @@ a:focus-visible {
     align-items: center;
     justify-content: center;
     position: relative;
-    transition: 0.2s;
+    transition: background-color 150ms ease;
     cursor: pointer;
 }
 
@@ -378,11 +384,12 @@ a:focus-visible {
     background: transparent;
     border: none;
     border-radius: 10px;
+    min-height: 44px;
     padding: 5px 8px;
     font-size: 14px;
     font-weight: 600;
     color: var(--navy);
-    transition: 0.2s;
+    transition: background-color 150ms ease;
     cursor: pointer;
 }
 
@@ -405,7 +412,7 @@ a:focus-visible {
 .dropdown-chevron {
     font-size: 10px;
     color: #627D98;
-    transition: transform 0.2s;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .topbar-admin.active .dropdown-chevron {
@@ -424,7 +431,7 @@ a:focus-visible {
     background: white;
     border: 1px solid var(--border);
     border-radius: 14px;
-    box-shadow: 0 12px 35px rgba(58,31,22,0.15);
+    box-shadow: 0 10px 24px rgba(16,42,67,0.12);
     z-index: 1000;
     overflow: hidden;
 }
@@ -473,7 +480,7 @@ a:focus-visible {
     padding: 16px 18px;
     border-bottom: 1px solid #E8EFF6;
     color: var(--navy);
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .notification-item:hover {
@@ -528,7 +535,11 @@ a:focus-visible {
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.notification-item-content form button:active {
+    transform: scale(0.97);
 }
 
 .notification-item-content form button:hover {
@@ -629,7 +640,7 @@ a:focus-visible {
     color: var(--navy);
     font-size: 13px;
     font-weight: 600;
-    transition: 0.2s;
+    transition: background-color 150ms ease;
 }
 
 .admin-menu-link i {
@@ -688,62 +699,65 @@ a:focus-visible {
 
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 18px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
     margin-bottom: 30px;
 }
 
 .stat-card {
-    grid-column: span 2;
     background: white;
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 24px;
-    min-height: 150px;
+    padding: 20px;
+    min-height: 112px;
     display: flex;
     align-items: center;
-    gap: 18px;
-    box-shadow: 0 3px 10px rgba(58,31,22,0.04);
+    gap: 16px;
+    box-shadow: 0 2px 8px rgba(16,42,67,0.04);
 }
 
 .stat-card.wide {
-    grid-column: span 3;
+    grid-column: auto;
 }
 
 .stat-icon {
-    width: 65px;
-    height: 65px;
-    min-width: 65px;
-    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 10px;
+    background: #F4F7FA;
+    border: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 25px;
+    font-size: 20px;
 }
 
 .stat-icon.red {
-    background: var(--red);
-    color: white;
+    background: #FFF4E5;
+    color: var(--red);
+    border-color: #FFD9B3;
 }
 
 .stat-icon.navy {
-    background: var(--navy);
-    color: white;
+    background: #E8EFF6;
+    color: var(--navy);
 }
 
 .stat-icon.yellow {
-    background: var(--yellow);
-    color: var(--brown);
+    background: #FFF4E5;
+    color: #B45309;
+    border-color: #FFD9B3;
 }
 
 .stat-icon.tan {
-    background: var(--tan);
+    background: #F4F7FA;
     color: var(--brown);
 }
 
 .stat-icon.brown {
-    background: var(--brown);
-    color: white;
+    background: #E8EFF6;
+    color: var(--brown);
 }
 
 .stat-info {
@@ -751,16 +765,17 @@ a:focus-visible {
 }
 
 .stat-info h3 {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
-    color: #243B53;
-    margin-bottom: 10px;
+    color: #627D98;
+    margin-bottom: 6px;
 }
 
 .stat-info h2 {
-    font-family: 'Lora', serif;
-    font-size: 29px;
-    font-weight: 700;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 26px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
     color: var(--navy);
     overflow-wrap: anywhere;
 }
@@ -810,14 +825,21 @@ a:focus-visible {
 .view-orders-btn {
     background: var(--red);
     color: white;
-    padding: 11px 19px;
-    border-radius: 25px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 18px;
+    border-radius: 8px;
     font-size: 13px;
-    transition: 0.2s;
+    font-weight: 700;
+    transition: background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .view-orders-btn:hover {
     background: #E67400;
+}
+.view-orders-btn:active {
+    transform: scale(0.97);
 }
 
 /* =========================
@@ -850,6 +872,7 @@ a:focus-visible {
 .orders-table td {
     padding: 16px;
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
     border-bottom: 1px solid #E8EFF6;
 }
 
@@ -867,8 +890,8 @@ a:focus-visible {
 
 .status {
     display: inline-block;
-    padding: 6px 15px;
-    border-radius: 20px;
+    padding: 6px 14px;
+    border-radius: 6px;
     font-size: 12px;
     font-weight: 700;
     text-align: center;
@@ -909,52 +932,31 @@ a:focus-visible {
 @media (max-width: 850px) {
 
     .sidebar {
-        width: 75px;
+        transform: translateX(-100%);
     }
 
-    .sidebar-logo {
-        padding: 12px;
+    .sidebar.open {
+        transform: translateX(0);
     }
 
-    .sidebar-logo img {
-        width: 50px;
-    }
-
-    .admin-profile {
-        justify-content: center;
-        padding: 20px 8px;
-    }
-
-    .admin-profile > div:last-child {
-        display: none;
-    }
-
-    .sidebar-menu a {
-        justify-content: center;
-        padding: 15px 10px;
-    }
-
-    .sidebar-menu a span {
-        display: none;
-    }
-
-    .sidebar-menu a i {
-        font-size: 21px;
+    .menu-toggle {
+        display: inline-flex;
     }
 
     .main {
-        margin-left: 75px;
+        margin-left: 0;
     }
 
     .content {
-        padding: 25px 20px;
+        padding: 25px 18px;
     }
 }
 
 @media (max-width: 600px) {
 
     .topbar {
-        padding: 0 18px;
+        padding: 0 16px;
+        gap: 12px;
     }
 
     .topbar-right {
@@ -967,8 +969,8 @@ a:focus-visible {
     }
 
     .notification-menu {
-        width: 290px;
-        right: -65px;
+        width: min(320px, calc(100vw - 24px));
+        right: -12px;
     }
 
     .admin-menu {
@@ -979,13 +981,8 @@ a:focus-visible {
         grid-template-columns: 1fr;
     }
 
-    .stat-card,
-    .stat-card.wide {
-        grid-column: span 1;
-    }
-
     .welcome-section h1 {
-        font-size: 28px;
+        font-size: 26px;
     }
 
     .orders-section {
@@ -994,6 +991,14 @@ a:focus-visible {
 
     .orders-header {
         flex-wrap: wrap;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
     }
 }
 
@@ -1070,14 +1075,20 @@ a:focus-visible {
      MAIN DASHBOARD
 ========================= -->
 
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="document.querySelector('.sidebar').classList.remove('open');this.classList.remove('show');"></div>
 <div class="main">
 
     <!-- TOP NAVBAR -->
 
     <header class="topbar">
 
-        <div class="topbar-title">
-            Admin Dashboard
+        <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="document.querySelector('.sidebar').classList.toggle('open');document.getElementById('sidebarOverlay').classList.toggle('show');">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="topbar-title">
+                Admin Dashboard
+            </div>
         </div>
 
         <div class="topbar-right">
@@ -1129,7 +1140,9 @@ a:focus-visible {
                                 <div class="notification-item-content">
                                     <strong>Password reset request</strong>
                                     <p><?php echo e($reset["email"]); ?></p>
-                                    <form method="post" style="display:flex;gap:6px;margin-top:6px;">
+                                    <form method="post" action="admin_topbar_action.php" style="display:flex;gap:6px;margin-top:6px;">
+                                        <?php echo antickets_csrf_field(); ?>
+                                        <input type="hidden" name="return" value="<?php echo e($_SERVER['REQUEST_URI'] ?? 'admindashboard.php'); ?>">
                                         <input type="hidden" name="reset_id" value="<?php echo (int)$reset["id"]; ?>">
                                         <button type="submit" name="reset_action" value="approve">Approve</button>
                                         <button type="submit" name="reset_action" value="reject">Reject</button>
@@ -1146,7 +1159,9 @@ a:focus-visible {
                                 <div class="notification-item-content">
                                     <strong>Password changed</strong>
                                     <p><?php echo e($reset["email"]); ?> changed their password.</p>
-                                    <form method="post" style="display:flex;gap:6px;margin-top:6px;">
+                                    <form method="post" action="admin_topbar_action.php" style="display:flex;gap:6px;margin-top:6px;">
+                                        <?php echo antickets_csrf_field(); ?>
+                                        <input type="hidden" name="return" value="<?php echo e($_SERVER['REQUEST_URI'] ?? 'admindashboard.php'); ?>">
                                         <input type="hidden" name="reset_id" value="<?php echo (int)$reset["id"]; ?>">
                                         <button type="submit" name="reset_action" value="ack">Approve</button>
                                         <button type="submit" name="reset_action" value="dismiss">Dismiss</button>

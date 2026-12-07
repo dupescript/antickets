@@ -1,45 +1,89 @@
 <?php
 ob_start();
-session_start();
-
 require_once __DIR__ . '/includes/config.php';
+antickets_session_start();
+
+if (!isset($_SESSION['username']) && !isset($_SESSION['id']) && !isset($_SESSION['user_id']) && !isset($_SESSION['user'])) {
+    $redir = 'eventsurvey.php' . (!empty($_GET['event_id']) ? ('?event_id=' . (int)$_GET['event_id']) : '');
+    header("Location: login.php?redirect=" . urlencode($redir));
+    exit();
+}
+
 $conn = antickets_db_connect();
 
-$event_id = $_GET['event_id'] ?? 0;
-$user_id = $_SESSION['id'] ?? $_SESSION['user_id'] ?? 1;
-$is_logged_in = isset($_SESSION['username']);
+$event_id = (int)($_GET['event_id'] ?? 0);
+$user_id = (int)($_SESSION['id'] ?? $_SESSION['user_id'] ?? 0);
+if ($user_id <= 0 && !empty($_SESSION['username'])) {
+    $us = $conn->prepare("SELECT id FROM login WHERE username = ? LIMIT 1");
+    if ($us) {
+        $us->bind_param("s", $_SESSION['username']);
+        $us->execute();
+        $user_id = (int)($us->get_result()->fetch_assoc()['id'] ?? 0);
+        $us->close();
+    }
+}
+if ($user_id <= 0) {
+    header("Location: login.php");
+    exit();
+}
+$is_logged_in = true;
 
 $notice = '';
 $notice_type = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $overall_satisfaction = intval($_POST['overall_satisfaction'] ?? 0);
-    $location             = intval($_POST['aspect_location'] ?? 0);
-    $event_org            = intval($_POST['aspect_organization'] ?? 0);
-    $ticket_process       = intval($_POST['aspect_ticket'] ?? 0);
-    $venue                = intval($_POST['aspect_venue'] ?? 0);
-    $experience           = intval($_POST['aspect_experience'] ?? 0);
-    $feedback             = trim($_POST['feedback'] ?? '');
+    if (!antickets_verify_csrf()) {
+        $notice = "Invalid security token. Please refresh and try again.";
+        $notice_type = "error";
+    } else {
+        $overall_satisfaction = intval($_POST['overall_satisfaction'] ?? 0);
+        $location             = intval($_POST['aspect_location'] ?? 0);
+        $event_org            = intval($_POST['aspect_organization'] ?? 0);
+        $ticket_process       = intval($_POST['aspect_ticket'] ?? 0);
+        $venue                = intval($_POST['aspect_venue'] ?? 0);
+        $experience           = intval($_POST['aspect_experience'] ?? 0);
+        $feedback             = trim($_POST['feedback'] ?? '');
 
-    if ($overall_satisfaction > 0) {
-        $stmt = $conn->prepare("INSERT INTO event_surveys (event_id, user_id, overall_satisfaction, rating_location, rating_organization, rating_ticket_process, rating_venue, rating_experience, feedback, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
-        if ($stmt) {
-            $stmt->bind_param("iiiiiiiis", $event_id, $user_id, $overall_satisfaction, $location, $event_org, $ticket_process, $venue, $experience, $feedback);
-            if ($stmt->execute()) {
-                $notice = "Thank you! Your feedback has been successfully submitted.";
-                $notice_type = "success";
-            } else {
+        if ($overall_satisfaction > 0) {
+            try {
+                $conn->query("CREATE TABLE IF NOT EXISTS event_surveys (
+                    id INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    event_id INT(11) NOT NULL DEFAULT 0,
+                    user_id INT(11) NOT NULL,
+                    overall_satisfaction INT(11) NOT NULL,
+                    rating_location INT(11) NOT NULL DEFAULT 0,
+                    rating_organization INT(11) NOT NULL DEFAULT 0,
+                    rating_ticket_process INT(11) NOT NULL DEFAULT 0,
+                    rating_venue INT(11) NOT NULL DEFAULT 0,
+                    rating_experience INT(11) NOT NULL DEFAULT 0,
+                    feedback TEXT DEFAULT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+                $stmt = $conn->prepare("INSERT INTO event_surveys (event_id, user_id, overall_satisfaction, rating_location, rating_organization, rating_ticket_process, rating_venue, rating_experience, feedback, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                if ($stmt) {
+                    $stmt->bind_param("iiiiiiiis", $event_id, $user_id, $overall_satisfaction, $location, $event_org, $ticket_process, $venue, $experience, $feedback);
+                    if ($stmt->execute()) {
+                        $notice = "Thank you! Your feedback has been successfully submitted.";
+                        $notice_type = "success";
+                    } else {
+                        $notice = "Failed to submit survey. Please try again.";
+                        $notice_type = "error";
+                    }
+                    $stmt->close();
+                } else {
+                    $notice = "Failed to submit survey. Please try again.";
+                    $notice_type = "error";
+                }
+            } catch (Throwable $e) {
+                error_log('ANTICKETS survey error: ' . $e->getMessage());
                 $notice = "Failed to submit survey. Please try again.";
                 $notice_type = "error";
             }
         } else {
-            // Demonstration fallback if table doesn't exist
-            $notice = "Thank you! Your feedback has been successfully submitted.";
-            $notice_type = "success";
+            $notice = "Please select an overall satisfaction rating.";
+            $notice_type = "error";
         }
-    } else {
-        $notice = "Please select an overall satisfaction rating.";
-        $notice_type = "error";
     }
 }
 ?>
@@ -473,6 +517,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form method="POST" class="survey-card">
+            <?php echo antickets_csrf_field(); ?>
 
             <!-- Section 1: Overall Satisfaction -->
             <div>

@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 // Clear all session data, including the session cookie
 $_SESSION = [];

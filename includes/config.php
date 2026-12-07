@@ -13,6 +13,8 @@ if (file_exists(__DIR__ . '/config.local.php')) {
     require_once __DIR__ . '/../config.local.php';
 }
 
+require_once __DIR__ . '/session.php';
+
 if (!function_exists('antickets_env')) {
     function antickets_env(string $key, string $default = ''): string
     {

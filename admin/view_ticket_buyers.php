@@ -1,12 +1,10 @@
-
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 require_once __DIR__ . '/../includes/config.php';
 $conn = antickets_db_connect();
-require_once __DIR__ . '/../includes/admin_guard.php';
-require_admin();
 
 function e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
@@ -258,6 +256,7 @@ input {
 
 .sidebar-logo img {
     width: 150px;
+    height: auto;
     max-height: 65px;
     object-fit: contain;
 }
@@ -306,7 +305,7 @@ input {
     font-size: 14px;
     border-radius: 9px;
     margin-bottom: 7px;
-    transition: .2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .sidebar-menu a i {
@@ -343,6 +342,46 @@ input {
     display: flex;
     align-items: center;
     justify-content: space-between;
+}
+
+.topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.menu-toggle {
+    display: none;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--brown);
+    font-size: 18px;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.menu-toggle:hover {
+    background: #E8EFF6;
+}
+
+.menu-toggle:active {
+    transform: scale(0.97);
+}
+
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 42, 67, 0.45);
+    z-index: 200;
+}
+
+.sidebar-overlay.active {
+    display: block;
 }
 
 .topbar-title {
@@ -411,18 +450,24 @@ input {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 17px;
+    min-height: 44px;
+    padding: 10px 17px;
     border: 1px solid var(--border);
     border-radius: 9px;
     background: white;
     color: var(--brown);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     white-space: nowrap;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .back-btn:hover {
     background: #E8EFF6;
+}
+
+.back-btn:active {
+    transform: scale(0.97);
 }
 
 /* =========================
@@ -471,7 +516,7 @@ input {
 
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 20px;
     margin-bottom: 25px;
 }
@@ -487,14 +532,14 @@ input {
 }
 
 .stat-icon {
-    width: 49px;
-    height: 49px;
-    min-width: 49px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 19px;
+    font-size: 18px;
 }
 
 .stat-icon.red {
@@ -519,9 +564,10 @@ input {
 }
 
 .stat-value {
-    font-family: "Lora", serif;
+    font-family: "DM Sans", sans-serif;
     font-size: 25px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 /* =========================
@@ -561,14 +607,15 @@ input {
 }
 
 .search-input {
-    height: 42px;
+    min-height: 44px;
     width: 235px;
     padding: 0 13px;
     border: 1px solid var(--border);
     border-radius: 8px;
     background: #F4F7FA;
-    font-size: 13px;
+    font-size: 14px;
     outline: none;
+    transition: border-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .search-input:focus {
@@ -576,19 +623,24 @@ input {
 }
 
 .search-btn {
-    height: 42px;
+    min-height: 44px;
     padding: 0 17px;
     background: var(--red);
     color: white;
     border: none;
     border-radius: 8px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .search-btn:hover {
     background: #E67400;
+}
+
+.search-btn:active {
+    transform: scale(0.97);
 }
 
 .table-wrap {
@@ -618,6 +670,7 @@ input {
     padding: 17px 15px;
     border-bottom: 1px solid #E8EFF6;
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
 }
 
 .buyers-table tbody tr:last-child td {
@@ -700,43 +753,23 @@ input {
 }
 
 @media (max-width: 850px) {
+    .menu-toggle {
+        display: inline-flex;
+    }
 
     .sidebar {
-        width: 75px;
+        width: 250px;
+        z-index: 300;
+        transform: translateX(-100%);
+        transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
     }
 
-    .sidebar-logo {
-        padding: 12px;
-    }
-
-    .sidebar-logo img {
-        width: 50px;
-    }
-
-    .admin-profile {
-        justify-content: center;
-        padding: 20px 8px;
-    }
-
-    .admin-profile > div:last-child {
-        display: none;
-    }
-
-    .sidebar-menu a {
-        justify-content: center;
-        padding: 15px 10px;
-    }
-
-    .sidebar-menu a span {
-        display: none;
-    }
-
-    .sidebar-menu a i {
-        font-size: 21px;
+    .sidebar.open {
+        transform: translateX(0);
     }
 
     .main {
-        margin-left: 75px;
+        margin-left: 0;
     }
 
     .content {
@@ -759,6 +792,11 @@ input {
         font-size: 27px;
     }
 
+    .back-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
     .table-card {
         padding: 18px;
     }
@@ -770,6 +808,16 @@ input {
     .search-input {
         width: 100%;
         min-width: 0;
+        font-size: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }
 
@@ -781,10 +829,10 @@ input {
 
 <!-- SIDEBAR -->
 
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
 
     <div class="sidebar-logo">
-        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo">
+        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo" width="150" height="45">
     </div>
 
     <a href="adminaccount.php" class="admin-profile" title="Admin Profile" style="text-decoration:none;color:inherit;">
@@ -845,12 +893,19 @@ input {
 
 <!-- MAIN -->
 
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
 <div class="main">
 
     <header class="topbar">
 
-        <div class="topbar-title">
-            Event Management / Ticket Buyers
+        <div class="topbar-left">
+            <button type="button" class="menu-toggle" id="sidebarToggle" aria-label="Toggle navigation" aria-expanded="false" onclick="toggleSidebar()">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="topbar-title">
+                Event Management / Ticket Buyers
+            </div>
         </div>
 
         <div class="topbar-right" style="display:flex;align-items:center;gap:22px;">
@@ -1011,6 +1066,7 @@ input {
                         name="search"
                         class="search-input"
                         placeholder="Search buyer or order..."
+                        aria-label="Search buyer or order"
                         value="<?php echo e($search); ?>"
                     >
 
@@ -1164,6 +1220,24 @@ input {
     </main>
 
 </div>
+
+<script>
+function toggleSidebar() {
+    var sb = document.getElementById('sidebar');
+    var ov = document.getElementById('sidebarOverlay');
+    var btn = document.getElementById('sidebarToggle');
+    if (!sb || !ov) return;
+    var isOpen = sb.classList.toggle('open');
+    ov.classList.toggle('active', isOpen);
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        var sb = document.getElementById('sidebar');
+        if (sb && sb.classList.contains('open')) toggleSidebar();
+    }
+});
+</script>
 
 </body>
 </html>

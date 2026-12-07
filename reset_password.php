@@ -1,12 +1,12 @@
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/config.php';
+antickets_session_start();
 
 // Set default timezone matching forgot.php
 date_default_timezone_set('Asia/Manila');
 
 // Database Connection
-require_once __DIR__ . '/includes/config.php';
 $conn = antickets_db_connect();
 
 $token = trim($_GET['token'] ?? '');
@@ -50,8 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $valid_token) {
     $new_password     = $_POST['password'] ?? '';
     $confirm_password = $_POST['confirm_password'] ?? '';
 
-    if (empty($new_password) || strlen($new_password) < 4) {
-        $status_message = "Password must be at least 4 characters long.";
+    if (!antickets_verify_csrf()) {
+        $status_message = "Invalid security token. Please refresh and try again.";
+        $status_type = "error";
+    } elseif (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/', $new_password)) {
+        $status_message = "Password must be at least 8 characters and include uppercase, lowercase, number, and special character.";
         $status_type = "error";
     } elseif ($new_password !== $confirm_password) {
         $status_message = "Passwords do not match.";
@@ -174,6 +177,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $valid_token) {
             <?php endif; ?>
             <?php if ($valid_token): ?>
                 <form method="POST" action="reset_password.php?token=<?php echo htmlspecialchars(urlencode($token)); ?>">
+                    <?php echo antickets_csrf_field(); ?>
                     <div class="form-group">
                         <label for="password">New Password</label>
                         <input type="password" id="password" name="password" placeholder="Enter new password" required>

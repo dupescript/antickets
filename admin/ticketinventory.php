@@ -1,6 +1,7 @@
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 /* =========================
    DATABASE CONNECTION
@@ -8,8 +9,6 @@ session_start();
 
 require_once __DIR__ . '/../includes/config.php';
 $conn = antickets_db_connect();
-require_once __DIR__ . '/../includes/admin_guard.php';
-require_admin();
 
 /* =========================
    HELPER FUNCTION
@@ -279,7 +278,7 @@ $message = $_GET['message'] ?? '';
             font-size: 14px;
             border-radius: 9px;
             margin-bottom: 7px;
-            transition: 0.2s;
+            transition: background-color 150ms ease, color 150ms ease;
         }
 
         .sidebar-menu a i { width: 20px; font-size: 18px; text-align: center; }
@@ -316,7 +315,37 @@ $message = $_GET['message'] ?? '';
             color: var(--brown);
             font-size: 18px;
             position: relative;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
         }
+
+        .menu-toggle {
+            display: none;
+            width: 44px;
+            height: 44px;
+            border: none;
+            border-radius: 9px;
+            background: var(--navy);
+            color: #fff;
+            font-size: 18px;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(16, 42, 67, 0.45);
+            z-index: 200;
+        }
+        .sidebar-overlay.show { display: block; }
 
         .topbar-admin {
             display: flex;
@@ -411,22 +440,23 @@ $message = $_GET['message'] ?? '';
         }
 
         .stat-icon {
-            width: 54px;
-            height: 54px;
-            min-width: 54px;
-            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 20px;
         }
 
-        .stat-icon.yellow { background: var(--yellow); color: var(--brown); }
-        .stat-icon.navy { background: var(--navy); color: white; }
-        .stat-icon.red { background: var(--red); color: white; }
+        .stat-icon.yellow { background: #FFF4E5; color: #B45309; border-color: #FFD9B3; }
+        .stat-icon.navy { background: #E8EFF6; color: var(--navy); }
+        .stat-icon.red { background: #FFF4E5; color: var(--red); border-color: #FFD9B3; }
 
-        .stat-info h3 { font-size: 13px; font-weight: 600; color: #243B53; margin-bottom: 6px; }
-        .stat-info h2 { font-family: 'Lora', serif; font-size: 32px; font-weight: 700; color: var(--navy); }
+        .stat-info h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+        .stat-info h2 { font-family: 'DM Sans', sans-serif; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--navy); }
 
         /* INVENTORY SECTION */
         .inventory-section {
@@ -465,7 +495,7 @@ $message = $_GET['message'] ?? '';
         .inventory-table { width: 100%; min-width: 680px; border-collapse: collapse; }
         .inventory-table thead { background: #E8EFF6; }
         .inventory-table th { padding: 16px 20px; text-align: left; font-size: 12px; font-weight: 700; color: var(--brown); white-space: nowrap; }
-        .inventory-table td { padding: 18px 20px; font-size: 13px; color: var(--navy); border-bottom: 1px solid #E8EFF6; }
+        .inventory-table td { padding: 18px 20px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--navy); border-bottom: 1px solid #E8EFF6; }
         .inventory-table tbody tr:hover { background: #FFFAF2; }
 
         .ticket-type { font-weight: 700; color: var(--navy); }
@@ -475,15 +505,18 @@ $message = $_GET['message'] ?? '';
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            padding: 7px 16px;
-            border-radius: 20px;
+            min-height: 44px;
+            padding: 8px 16px;
+            border-radius: 8px;
             font-size: 11px;
             font-weight: 800;
             letter-spacing: 0.5px;
             text-transform: uppercase;
             border: none;
-            transition: 0.2s;
+            cursor: pointer;
+            transition: opacity 150ms ease, transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
         }
+        .status-badge:active { transform: scale(0.97); }
 
         .status-badge.available { background: #DCEEDB; color: #276331; }
         .status-badge.unavailable { background: #FFE9D6; color: #E67400; }
@@ -504,16 +537,23 @@ $message = $_GET['message'] ?? '';
         .alert.error { background: #FFE9D6; color: #E67400; border: 1px solid #FFE9D6; }
 
         @media (max-width: 850px) {
-            .sidebar { width: 75px; }
-            .sidebar-logo { padding: 12px; }
-            .sidebar-logo img { width: 50px; }
-            .admin-profile { justify-content: center; padding: 20px 8px; }
-            .admin-profile > div:last-child { display: none; }
-            .sidebar-menu a { justify-content: center; padding: 15px 10px; }
-            .sidebar-menu a span { display: none; }
-            .main { margin-left: 75px; }
-            .content { padding: 25px 20px; }
+            .sidebar { z-index: 300; transform: translateX(-100%); transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+            .sidebar.open { transform: translateX(0); }
+            .menu-toggle { display: inline-flex; }
+            .main { margin-left: 0; }
+            .topbar { padding: 0 16px; }
+            .content { padding: 24px 16px; }
+            .page-heading { flex-direction: column; align-items: stretch; }
+            .event-select { width: 100%; font-size: 16px; min-height: 44px; }
             .stats-grid { grid-template-columns: 1fr; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+            }
         }
     </style>
 </head>
@@ -544,12 +584,18 @@ $message = $_GET['message'] ?? '';
     </nav>
 </aside>
 
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="document.querySelector('.sidebar').classList.remove('open');this.classList.remove('show');"></div>
 <div class="main">
 
     <header class="topbar">
-        <div class="topbar-title">Ticket Inventory</div>
+        <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="document.querySelector('.sidebar').classList.toggle('open');document.getElementById('sidebarOverlay').classList.toggle('show');">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="topbar-title">Ticket Inventory</div>
+        </div>
         <div class="topbar-right">
-            <button class="notification" title="Notifications">
+            <button type="button" class="notification" title="Notifications" aria-label="Notifications">
                 <i class="fa-solid fa-bell"></i>
             </button>
             <div class="topbar-admin">

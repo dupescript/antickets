@@ -1,8 +1,5 @@
 <?php
 /* Shared admin topbar (bell + admin menu). Needs $conn from the including page. */
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 require_once __DIR__ . '/../includes/admin_guard.php';
 require_admin();
 
@@ -40,11 +37,11 @@ $tb_return = $_SERVER['REQUEST_URI'] ?? 'admindashboard.php';
 .dropdown-wrapper { position: relative; }
 
 .notification {
-    width: 42px; height: 42px;
+    width: 44px; height: 44px;
     background: transparent; border: none; border-radius: 10px;
     color: #102A43; font-size: 20px;
     display: flex; align-items: center; justify-content: center;
-    position: relative; transition: 0.2s; cursor: pointer;
+    position: relative; transition: background-color 150ms ease; cursor: pointer;
 }
 .notification:hover, .notification.active { background: #E8EFF6; }
 .notification-dot {
@@ -56,17 +53,18 @@ $tb_return = $_SERVER['REQUEST_URI'] ?? 'admindashboard.php';
 .topbar-admin {
     display: flex; align-items: center; gap: 12px;
     background: transparent; border: none; border-radius: 10px;
+    min-height: 44px;
     padding: 5px 8px; font-family: inherit; font-size: 14px; font-weight: 600;
-    color: #102A43; transition: 0.2s; cursor: pointer;
+    color: #102A43; transition: background-color 150ms ease; cursor: pointer;
 }
 .topbar-admin:hover, .topbar-admin.active { background: #E8EFF6; }
-.dropdown-chevron { font-size: 10px; color: #627D98; transition: transform 0.2s; }
+.dropdown-chevron { font-size: 10px; color: #627D98; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
 .topbar-admin.active .dropdown-chevron { transform: rotate(180deg); }
 
 .dropdown-menu {
     display: none; position: absolute; top: calc(100% + 14px); right: 0;
     background: white; border: 1px solid #D9E2EC; border-radius: 14px;
-    box-shadow: 0 12px 35px rgba(58,31,22,0.15); z-index: 1000; overflow: hidden;
+    box-shadow: 0 10px 24px rgba(16,42,67,0.12); z-index: 1000; overflow: hidden;
 }
 .dropdown-menu.show { display: block; }
 
@@ -81,7 +79,7 @@ $tb_return = $_SERVER['REQUEST_URI'] ?? 'admindashboard.php';
 .notification-item {
     display: flex; align-items: flex-start; gap: 12px;
     padding: 16px 18px; border-bottom: 1px solid #E8EFF6;
-    color: #102A43; text-decoration: none; transition: 0.2s;
+    color: #102A43; text-decoration: none; transition: background-color 150ms ease;
 }
 .notification-item:hover { background: #F4F7FA; }
 .notification-item-icon {
@@ -94,10 +92,12 @@ $tb_return = $_SERVER['REQUEST_URI'] ?? 'admindashboard.php';
 .notification-item-content p { font-size: 12px; color: #627D98; line-height: 1.5; margin-bottom: 5px; overflow-wrap: anywhere; }
 .notification-item-content small { font-size: 11px; color: #1976D2; font-weight: 700; }
 .notification-item-content form button {
+    min-height: 38px;
     padding: 7px 16px; border: 1px solid #D9E2EC; border-radius: 8px;
     background: #fff; color: #102A43; font-family: inherit; font-size: 12px;
-    font-weight: 700; cursor: pointer; transition: 0.2s;
+    font-weight: 700; cursor: pointer; transition: background-color 150ms ease, transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+.notification-item-content form button:active { transform: scale(0.97); }
 .notification-item-content form button:hover { background: #E8EFF6; }
 .notification-item-content form button[value="approve"],
 .notification-item-content form button[value="ack"] { background: #102A43; color: #fff; border-color: #102A43; }
@@ -126,11 +126,22 @@ $tb_return = $_SERVER['REQUEST_URI'] ?? 'admindashboard.php';
 .admin-menu-link {
     display: flex; align-items: center; gap: 12px;
     padding: 15px 19px; color: #102A43; font-size: 13px; font-weight: 600;
-    text-decoration: none; transition: 0.2s;
+    text-decoration: none; transition: background-color 150ms ease;
 }
 .admin-menu-link i { width: 18px; color: #102A43; text-align: center; }
 .admin-menu-link:hover { background: #F4F7FA; }
 .logout-link, .logout-link i { color: #FF8A00; }
+@media (max-width: 600px) {
+    .notification-menu { width: min(320px, calc(100vw - 24px)); right: -12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
 </style>
 
 <div class="dropdown-wrapper">
@@ -159,6 +170,7 @@ $tb_return = $_SERVER['REQUEST_URI'] ?? 'admindashboard.php';
                         <strong>Password reset request</strong>
                         <p><?php echo $tb_h($reset['email']); ?></p>
                         <form method="post" action="admin_topbar_action.php" style="display:flex;gap:6px;margin-top:6px;">
+                            <?php echo antickets_csrf_field(); ?>
                             <input type="hidden" name="reset_id" value="<?php echo (int)$reset['id']; ?>">
                             <input type="hidden" name="return" value="<?php echo $tb_h($tb_return); ?>">
                             <button type="submit" name="reset_action" value="approve">Approve</button>
@@ -175,6 +187,7 @@ $tb_return = $_SERVER['REQUEST_URI'] ?? 'admindashboard.php';
                         <strong>Password changed</strong>
                         <p><?php echo $tb_h($reset['email']); ?> changed their password.</p>
                         <form method="post" action="admin_topbar_action.php" style="display:flex;gap:6px;margin-top:6px;">
+                            <?php echo antickets_csrf_field(); ?>
                             <input type="hidden" name="reset_id" value="<?php echo (int)$reset['id']; ?>">
                             <input type="hidden" name="return" value="<?php echo $tb_h($tb_return); ?>">
                             <button type="submit" name="reset_action" value="ack">Approve</button>

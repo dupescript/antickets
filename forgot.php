@@ -1,6 +1,7 @@
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/config.php';
+antickets_session_start();
 
 // Set default timezone
 date_default_timezone_set('Asia/Manila');
@@ -9,7 +10,6 @@ date_default_timezone_set('Asia/Manila');
 $is_logged_in = isset($_SESSION['username']) || isset($_SESSION['user_id']) || isset($_SESSION['user']);
 
 // Database Connection
-require_once __DIR__ . '/includes/config.php';
 $conn = antickets_db_connect();
 
 function e($value) {
@@ -20,6 +20,10 @@ $status_message = '';
 $status_type = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!antickets_verify_csrf()) {
+        $status_message = "Invalid security token. Please refresh and try again.";
+        $status_type = "error";
+    } else {
     $username = trim($_POST['username'] ?? '');
     $email    = trim($_POST['email'] ?? '');
 
@@ -66,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $status_type = "success";
         }
         $stmt->close();
+    }
     }
 }
 
@@ -375,6 +380,7 @@ $conn->close();
             <?php endif; ?>
 
             <form action="" method="POST">
+                <?php echo antickets_csrf_field(); ?>
 
                 <div class="form-group">
                     <label for="username">Username</label>

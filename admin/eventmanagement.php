@@ -1,7 +1,7 @@
-
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/../includes/admin_guard.php';
+require_admin();
 
 /* =========================
    DATABASE CONNECTION
@@ -9,11 +9,6 @@ session_start();
 
 require_once __DIR__ . '/../includes/config.php';
 $conn = antickets_db_connect();
-/* =========================
-   ADMIN AUTH GUARD
-========================= */
-require_once __DIR__ . '/../includes/admin_guard.php';
-require_admin();
 
 /* =========================
    HELPER FUNCTIONS
@@ -38,18 +33,6 @@ $csrf_token = $_SESSION['event_csrf_token'];
 /* =========================
    NOTIFICATIONS
 ========================= */
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_id'])) {
-    $action = $_POST['reset_action'] ?? '';
-    $new_status = $action === 'approve' ? 'approved' : ($action === 'dismiss' ? 'dismissed' : ($action === 'ack' ? 'acknowledged' : 'rejected'));
-    $from_status = in_array($action, ['dismiss', 'ack'], true) ? 'completed' : 'pending';
-    $stmt = $conn->prepare("UPDATE password_resets SET status = ? WHERE id = ? AND status = ?");
-    $rid = (int)$_POST['reset_id'];
-    $stmt->bind_param("sis", $new_status, $rid, $from_status);
-    $stmt->execute();
-    header("Location: eventmanagement.php?open=notif");
-    exit;
-}
 
 $pending_resets = [];
 $result = $conn->query("
@@ -318,6 +301,7 @@ button {
 
 .sidebar-logo img {
     width: 150px;
+    height: auto;
     max-height: 65px;
     object-fit: contain;
 }
@@ -369,7 +353,7 @@ button {
     font-size: 14px;
     border-radius: 9px;
     margin-bottom: 7px;
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .sidebar-menu a i {
@@ -410,6 +394,46 @@ button {
     padding: 0 35px;
 }
 
+.topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.menu-toggle {
+    display: none;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--brown);
+    font-size: 18px;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.menu-toggle:hover {
+    background: #E8EFF6;
+}
+
+.menu-toggle:active {
+    transform: scale(0.97);
+}
+
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 42, 67, 0.45);
+    z-index: 200;
+}
+
+.sidebar-overlay.active {
+    display: block;
+}
+
 .topbar-title {
     font-size: 16px;
     font-weight: 700;
@@ -427,8 +451,10 @@ button {
 }
 
 .notification {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     background: transparent;
     border: none;
     border-radius: 10px;
@@ -438,8 +464,12 @@ button {
     align-items: center;
     justify-content: center;
     position: relative;
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
     cursor: pointer;
+}
+
+.notification:active {
+    transform: scale(0.97);
 }
 
 .notification:hover,
@@ -483,7 +513,7 @@ button {
     padding: 16px 18px;
     border-bottom: 1px solid #E8EFF6;
     color: var(--navy);
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .notification-item:hover {
@@ -538,7 +568,8 @@ button {
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    transition: 0.2s;
+    min-height: 36px;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .notification-item-content form button:hover {
@@ -607,12 +638,13 @@ button {
     background: transparent;
     border: none;
     border-radius: 10px;
-    padding: 5px 8px;
+    min-height: 44px;
+    padding: 6px 10px;
     font-family: inherit;
     font-size: 14px;
     font-weight: 600;
     color: var(--navy);
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
     cursor: pointer;
 }
 
@@ -624,7 +656,7 @@ button {
 .dropdown-chevron {
     font-size: 10px;
     color: #627D98;
-    transition: transform 0.2s;
+    transition: transform 200ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .topbar-admin.active .dropdown-chevron {
@@ -695,7 +727,7 @@ button {
     color: var(--navy);
     font-size: 13px;
     font-weight: 600;
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .admin-menu-link i {
@@ -772,18 +804,23 @@ button {
     align-items: center;
     justify-content: center;
     gap: 10px;
+    min-height: 44px;
     background: var(--red);
     color: white;
-    padding: 13px 22px;
+    padding: 11px 22px;
     border-radius: 9px;
     font-size: 14px;
     font-weight: 700;
     white-space: nowrap;
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .create-btn:hover {
     background: #E67400;
+}
+
+.create-btn:active {
+    transform: scale(0.97);
 }
 
 /* =========================
@@ -792,7 +829,7 @@ button {
 
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 20px;
     margin-bottom: 30px;
 }
@@ -810,29 +847,29 @@ button {
 }
 
 .stat-icon {
-    width: 60px;
-    height: 60px;
-    min-width: 60px;
-    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 23px;
+    font-size: 18px;
 }
 
 .stat-icon.red {
-    background: var(--red);
-    color: white;
+    background: rgba(230, 116, 0, 0.12);
+    color: var(--red);
 }
 
 .stat-icon.navy {
-    background: var(--navy);
-    color: white;
+    background: rgba(16, 42, 67, 0.10);
+    color: var(--navy);
 }
 
 .stat-icon.yellow {
-    background: var(--yellow);
-    color: var(--brown);
+    background: rgba(255, 138, 0, 0.16);
+    color: #B85C00;
 }
 
 .stat-info h3 {
@@ -843,9 +880,10 @@ button {
 }
 
 .stat-info h2 {
-    font-family: 'Lora', serif;
-    font-size: 29px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 28px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 /* =========================
@@ -895,16 +933,17 @@ button {
 
 .filter-select {
     min-width: 170px;
-    height: 43px;
+    min-height: 44px;
     border: 1px solid var(--border);
     border-radius: 8px;
     background: #F4F7FA;
     padding: 0 15px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--brown);
     outline: none;
     cursor: pointer;
+    transition: border-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .filter-select:focus {
@@ -945,6 +984,7 @@ button {
     color: var(--navy);
     border-bottom: 1px solid #E8EFF6;
     vertical-align: middle;
+    font-variant-numeric: tabular-nums;
 }
 
 .events-table tbody tr:hover {
@@ -985,12 +1025,14 @@ button {
 
 .status-btn {
     border: none;
-    padding: 8px 13px;
-    border-radius: 20px;
-    font-size: 11px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     min-width: 105px;
+    transition: opacity 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .status-btn.available {
@@ -1004,7 +1046,11 @@ button {
 }
 
 .status-btn:hover {
-    filter: brightness(0.95);
+    opacity: 0.9;
+}
+
+.status-btn:active {
+    transform: scale(0.97);
 }
 
 /* ACTION BUTTONS */
@@ -1016,17 +1062,23 @@ button {
 }
 
 .action-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 7px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 8px;
     display: flex;
     justify-content: center;
     align-items: center;
-    font-size: 13px;
+    font-size: 14px;
     border: 1px solid var(--border);
     background: #F4F7FA;
     color: var(--brown);
-    transition: 0.2s;
+    transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.action-btn:active {
+    transform: scale(0.97);
 }
 
 .action-btn:hover {
@@ -1094,42 +1146,23 @@ button {
 }
 
 @media (max-width: 850px) {
+    .menu-toggle {
+        display: inline-flex;
+    }
+
     .sidebar {
-        width: 75px;
+        width: 250px;
+        z-index: 300;
+        transform: translateX(-100%);
+        transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
     }
 
-    .sidebar-logo {
-        padding: 12px;
-    }
-
-    .sidebar-logo img {
-        width: 50px;
-    }
-
-    .admin-profile {
-        justify-content: center;
-        padding: 20px 8px;
-    }
-
-    .admin-profile > div:last-child {
-        display: none;
-    }
-
-    .sidebar-menu a {
-        justify-content: center;
-        padding: 15px 10px;
-    }
-
-    .sidebar-menu a span {
-        display: none;
-    }
-
-    .sidebar-menu a i {
-        font-size: 21px;
+    .sidebar.open {
+        transform: translateX(0);
     }
 
     .main {
-        margin-left: 75px;
+        margin-left: 0;
     }
 
     .content {
@@ -1170,6 +1203,7 @@ button {
 
     .filter-select {
         width: 100%;
+        font-size: 16px;
     }
 }
 
@@ -1179,11 +1213,11 @@ button {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 8px 13px;
-    border-radius: 20px;
+    padding: 6px 10px;
+    border-radius: 8px;
     background: #E8EFF6;
     color: #102A43;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -1196,6 +1230,15 @@ button {
     color: #E67400;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
 </style>
 
 </head>
@@ -1206,10 +1249,10 @@ button {
      SIDEBAR
 ========================= -->
 
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
 
     <div class="sidebar-logo">
-        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo">
+        <img src="../assets/images/antickets_logo.png" alt="ANTICKETS Logo" width="150" height="45">
     </div>
 
     <a href="adminaccount.php" class="admin-profile" title="Admin Profile" style="text-decoration:none;color:inherit;">
@@ -1270,14 +1313,21 @@ button {
      MAIN
 ========================= -->
 
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
 <div class="main">
 
     <!-- TOP NAVIGATION -->
 
     <header class="topbar">
 
-        <div class="topbar-title">
-            Event Management
+        <div class="topbar-left">
+            <button type="button" class="menu-toggle" id="sidebarToggle" aria-label="Toggle navigation" aria-expanded="false" onclick="toggleSidebar()">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="topbar-title">
+                Event Management
+            </div>
         </div>
 
         <div class="topbar-right">
@@ -1316,7 +1366,9 @@ button {
                                 <div class="notification-item-content">
                                     <strong>Password reset request</strong>
                                     <p><?php echo e($reset['email']); ?></p>
-                                    <form method="post" style="display:flex;gap:6px;margin-top:6px;">
+                                    <form method="post" action="admin_topbar_action.php" style="display:flex;gap:6px;margin-top:6px;">
+                                        <?php echo antickets_csrf_field(); ?>
+                                        <input type="hidden" name="return" value="<?php echo e($_SERVER['REQUEST_URI'] ?? 'eventmanagement.php'); ?>">
                                         <input type="hidden" name="reset_id" value="<?php echo (int)$reset['id']; ?>">
                                         <button type="submit" name="reset_action" value="approve">Approve</button>
                                         <button type="submit" name="reset_action" value="reject">Reject</button>
@@ -1333,7 +1385,9 @@ button {
                                 <div class="notification-item-content">
                                     <strong>Password changed</strong>
                                     <p><?php echo e($reset['email']); ?> changed their password.</p>
-                                    <form method="post" style="display:flex;gap:6px;margin-top:6px;">
+                                    <form method="post" action="admin_topbar_action.php" style="display:flex;gap:6px;margin-top:6px;">
+                                        <?php echo antickets_csrf_field(); ?>
+                                        <input type="hidden" name="return" value="<?php echo e($_SERVER['REQUEST_URI'] ?? 'eventmanagement.php'); ?>">
                                         <input type="hidden" name="reset_id" value="<?php echo (int)$reset['id']; ?>">
                                         <button type="submit" name="reset_action" value="ack">Approve</button>
                                         <button type="submit" name="reset_action" value="dismiss">Dismiss</button>
@@ -1921,8 +1975,22 @@ document.addEventListener("click", function(event) {
 });
 
 document.addEventListener("keydown", function(event) {
-    if (event.key === "Escape") closeAdminMenu();
+    if (event.key === "Escape") {
+        closeAdminMenu();
+        var sb = document.getElementById("sidebar");
+        if (sb && sb.classList.contains("open")) toggleSidebar();
+    }
 });
+
+function toggleSidebar() {
+    var sb = document.getElementById("sidebar");
+    var ov = document.getElementById("sidebarOverlay");
+    var btn = document.getElementById("sidebarToggle");
+    if (!sb || !ov) return;
+    var isOpen = sb.classList.toggle("open");
+    ov.classList.toggle("active", isOpen);
+    if (btn) btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+}
 </script>
 
 </body>

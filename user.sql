@@ -86,6 +86,26 @@ INSERT INTO `events` (`id`, `title`, `category`, `event_date`, `event_time`, `ve
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `event_surveys`
+--
+
+CREATE TABLE `event_surveys` (
+  `id` int(11) NOT NULL,
+  `event_id` int(11) NOT NULL DEFAULT 0,
+  `user_id` int(11) NOT NULL,
+  `overall_satisfaction` int(11) NOT NULL,
+  `rating_location` int(11) NOT NULL DEFAULT 0,
+  `rating_organization` int(11) NOT NULL DEFAULT 0,
+  `rating_ticket_process` int(11) NOT NULL DEFAULT 0,
+  `rating_venue` int(11) NOT NULL DEFAULT 0,
+  `rating_experience` int(11) NOT NULL DEFAULT 0,
+  `feedback` text DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `login`
 --
 
@@ -324,6 +344,14 @@ ALTER TABLE `attendees`
   ADD PRIMARY KEY (`id`);
 
 --
+-- Indexes for table `event_surveys`
+--
+ALTER TABLE `event_surveys`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `user_id` (`user_id`),
+  ADD KEY `event_id` (`event_id`);
+
+--
 -- Indexes for table `events`
 --
 ALTER TABLE `events`
@@ -401,6 +429,12 @@ ALTER TABLE `users`
 --
 ALTER TABLE `attendees`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+
+--
+-- AUTO_INCREMENT for table `event_surveys`
+--
+ALTER TABLE `event_surveys`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `events`
