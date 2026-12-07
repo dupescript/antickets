@@ -1,6 +1,7 @@
-# --- Secrets (never commit) ---
-# Contains a real SMTP address + Gmail app password.
-mail_config.php
+# --- OPTIONAL: copy mail_config.example.php to mail_config.php
+# and fill in real Gmail SMTP credentials so the app can send emails.
+# If this file is committed, the repo must be private.
+# mail_config.php
 
 # --- Local machine / editor config ---
 .claude/settings.local.json
