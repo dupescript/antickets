@@ -1,0 +1,17 @@
+# --- Secrets (never commit) ---
+# Contains a real SMTP address + Gmail app password.
+mail_config.php
+
+# --- Local machine / editor config ---
+.claude/settings.local.json
+node_modules/
+.vscode/
+.idea/
+
+# --- Large/binary tooling ---
+ngrok.exe
+*.zip
+
+# --- Runtime output ---
+qa-results/
+*.log

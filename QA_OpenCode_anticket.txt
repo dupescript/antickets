@@ -1,0 +1,31 @@
+Read all the QA reports (`qa-report.md`, `qa-events-report.md`, `qa-admin-report.md`, `qa-pages-report.md`) and inspect the accompanying screenshots (`screenshot-*.png`) in `qa-results/`.
+
+Fix all reported issues across the PHP/HTML/CSS/JS codebase in this priority order:
+
+### 1. Functionality, Auth & Data Bugs (Fix First)
+- Fix any visible PHP/SQL errors, console errors, uncaught JS exceptions, and 4xx/5xx asset or route requests.
+- Fix the signup, duplicate signup, and login flows (`homelogin.php`, `signup.php`). Make sure invalid logins stay on the login page, duplicate emails/usernames return a clean error message, and `session_regenerate_id(true)` runs on valid login.
+- Fix the Admin Dashboard data mismatch where KPI cards show revenue and tickets sold while "Recent Orders" says "No recent orders found." Make sure "View All Orders" links to the right page.
+- Fix broken interactive elements (FAQ accordions, contact form `required` fields and `type="email"`, dead `#` links, and missing placeholder text).
+
+### 2. Basic Security & Form Hygiene
+- Ensure login/signup forms use `POST`, `type="password"`, and a session-backed CSRF token.
+- Add secure cookie flags (`HttpOnly`, `Secure` when on HTTPS, `SameSite=Lax`) and standard HTTP security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Content-Security-Policy`) in a shared PHP bootstrap/header file if possible.
+- Flag where default/weak admin credentials (`Admin` / `1234`) are stored or seeded so we can update them safely without locking ourselves out.
+
+### 3. Accessibility & Mobile Responsiveness
+- Fix all HIGH and MEDIUM Axe-core violations (color contrast, missing `<label>` elements, unlabeled icon-only buttons with `aria-label`, heading order).
+- Fix horizontal overflow on mobile (`375px`) across all public and admin pages. Wrap wide tables in `overflow-x: auto` and make sure the admin sidebar collapses cleanly on mobile.
+- Set `min-height: 44px` on mobile tap targets and `font-size: 16px` minimum on form inputs to stop mobile auto-zoom.
+
+### 4. Unslop the UI (Apply Consistently Across the Whole App)
+- **Typography:** Use one clean sans-serif font across the entire app (remove mixed serif fonts on headings and KPI numbers). Add `font-variant-numeric: tabular-nums` on numbers, prices, and table stats.
+- **Admin Dashboard layout:** Remove the duplicate KPI card (Total Revenue vs. Total Sales) so the stat cards sit in a balanced, even grid instead of a 3+2 layout. Remove repeated "Admin" / "Dashboard" labels.
+- **Cards & surfaces:** Replace heavy, muddy drop shadows and oversized border-radius with flat surfaces, `1px solid #E5E7EB` borders, and consistent `8px–10px` radius.
+- **Icons & buttons:** Shrink oversized circular KPI icon badges to clean 20px–24px muted icons. Demote loud pill buttons in secondary areas (like "View All Orders") to clean links or subtle outlined buttons. Replace any inline UI emojis with consistent SVGs.
+- **Content pages (`about.php`, `contact.php`, `faqs.php`, `privacy.php`, `event.php`, `eventdetails.php`):** Cap long reading blocks to `max-width: 65ch`, set `line-height: 1.6`, left-align multi-line body copy, fix stretched images with `object-fit: cover`, and add proper section headings + a "Last Updated" date on `privacy.php`.
+
+### Rules
+- Work systematically page-by-page or shared-component-by-shared-component so shared CSS/header/sidebar fixes apply everywhere.
+- Do not break existing PHP routes, form field names expected by the backend, or database table/column names.
+- After making the changes, give me a concise summary grouped by file, and list any manual steps needed (like `php.ini` tweaks, MySQL `UNIQUE` constraints, or updating the admin password).

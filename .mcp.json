@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "codegraph": {
+      "type": "stdio",
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        "C:\\Users\\Zhaun\\AppData\\Roaming\\npm\\node_modules\\@memoryx\\codegraph-mcp\\bin\\codegraph-mcp.js"
+      ],
+      "env": {}
+    }
+  }
+}

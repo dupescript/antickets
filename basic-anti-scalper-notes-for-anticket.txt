@@ -1,0 +1,16 @@
+Before the ticket drop (Account signals)
+Mass signups from one IP or device: Log the IP address and user agent on registration. Flag accounts if 3 or more sign up from the same IP within a few minutes.
+Email tricks: Strip dots and + aliases on Gmail when checking duplicates (so juan+1@gmail.com and juan+2@gmail.com count as the same user). Block disposable email domains like Mailinator or 10MinuteMail.
+Account age: Flag accounts created right before a high-demand drop. You can require accounts to be verified before the sale opens.
+One phone number per account: Require SMS or OTP verification and put a UNIQUE constraint on the phone number in MySQL. It's cheap to make 50 emails, harder to get 50 SIM cards.
+
+At the seatmap and pre-checkout (Behavior signals)
+Bot speed: Record a timestamp in $_SESSION when the user loads the seatmap. If they submit a checkout request in under 1.5 seconds, block or flag it—humans can't pick seats that fast.
+Direct endpoint hits: Make sure checkout requires a valid session token generated on the seatmap page so bots can't skip straight to checkout.php with a script.
+
+Request rate limits: Limit how many times one IP or session can refresh eventdetails.php or hold seats per minute.
+
+Hard backend rules (Stop bulk hoarding)
+Per-user and per-event caps: Enforce a strict limit (like max 4 tickets per user per event) in PHP and SQL—never just in JavaScript.
+Seat-hold timeouts: If someone locks seats without paying, release them automatically after 5–10 minutes and limit how many times one user can re-lock seats.
+Duplicate buyer details: Flag orders using the same phone number, full name, or payment reference across different accounts, and surface those flagged users in the User Management tab of the Admin Dashboard.
