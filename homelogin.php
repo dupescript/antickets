@@ -1,6 +1,7 @@
-﻿<?php
+<?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 date_default_timezone_set("Asia/Manila");
 
@@ -8,13 +9,8 @@ date_default_timezone_set("Asia/Manila");
    DATABASE CONNECTION
 ========================================= */
 
-$conn = new mysqli("localhost", "root", "", "user");
-
-if ($conn->connect_error) {
-    die("Unable to connect to the database.");
-}
-
-$conn->set_charset("utf8mb4");
+require_once __DIR__ . '/includes/config.php';
+$conn = antickets_db_connect();
 
 /* =========================================
    HELPERS & SESSION
@@ -279,7 +275,7 @@ img {
     font-weight: 700;
     letter-spacing: 1px;
     padding: 12px 0;
-    transition: color .2s;
+    transition: color 160ms ease;
 }
 
 .nav-link:hover,
@@ -309,7 +305,7 @@ img {
     align-items: center;
     gap: 10px;
     width: 235px;
-    height: 41px;
+    min-height: 44px;
     padding: 0 15px;
     border-radius: 8px;
     background: rgba(255,255,255,.10);
@@ -331,7 +327,7 @@ img {
     border: none;
     outline: none;
     color: white;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .nav-search input::placeholder {
@@ -406,7 +402,7 @@ img {
     border-bottom: 1px solid var(--border);
     font-size: 13px;
     color: var(--navy);
-    transition: background 0.2s;
+    transition: background-color 160ms ease;
 }
 
 .notification-item:hover {
@@ -428,27 +424,29 @@ img {
     align-items: center;
     justify-content: center;
     gap: 9px;
-    padding: 12px 18px;
+    min-height: 44px;
+    padding: 10px 18px;
     border-radius: 8px;
     background: var(--yellow);
     color: var(--navy);
     font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
-    transition: .2s;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
 }
 
 .login-btn:hover {
     background: #FF8A00;
     transform: translateY(-1px);
 }
+.login-btn:active { transform: scale(0.97); }
 
 .mobile-menu-btn {
     display: none;
     align-items: center;
     justify-content: center;
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     border: 1px solid rgba(255,255,255,.25);
     border-radius: 8px;
     background: transparent;
@@ -735,7 +733,8 @@ img {
     border-radius: 8px;
     font-size: 12px;
     font-weight: 800;
-    transition: .2s;
+    min-height: 44px;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
 }
 .primary-btn::before { content:""; position:absolute; inset:0; z-index:1; }
 
@@ -743,6 +742,7 @@ img {
     background: var(--red-dark);
     transform: translateY(-2px);
 }
+.primary-btn:active { transform: scale(0.97); }
 
 .featured-image {
     position: relative;
@@ -757,7 +757,7 @@ img {
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform .5s;
+    transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .featured-card:hover .featured-image img {
@@ -816,18 +816,20 @@ img {
 }
 
 .carousel-dot {
-    width: 8px;
-    height: 8px;
+    width: 10px;
+    height: 10px;
+    padding: 17px 7px;
+    box-sizing: content-box;
+    background-clip: content-box;
     border: none;
-    border-radius: 50%;
-    background: #D9E2EC;
-    transition: .2s;
+    border-radius: 999px;
+    background-color: #D9E2EC;
+    transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms ease;
 }
 
 .carousel-dot.active {
-    width: 25px;
-    border-radius: 5px;
-    background: var(--red);
+    transform: scaleX(2.2);
+    background-color: var(--red);
 }
 
 .carousel-arrows {
@@ -836,8 +838,8 @@ img {
 }
 
 .carousel-arrow {
-    width: 41px;
-    height: 41px;
+    width: 44px;
+    height: 44px;
     border: 1px solid var(--border);
     border-radius: 8px;
     background: white;
@@ -845,7 +847,7 @@ img {
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: .2s;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 .carousel-arrow:hover {
@@ -853,6 +855,7 @@ img {
     color: white;
     border-color: var(--navy);
 }
+.carousel-arrow:active { transform: scale(0.97); }
 
 /* =========================================
    UPCOMING EVENTS
@@ -876,14 +879,14 @@ img {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    transition: transform .25s, box-shadow .25s;
+    transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
     position: relative;
     cursor: pointer;
 }
 
 .event-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 15px 35px rgba(17,30,58,.09);
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px rgba(17,30,58,.08);
 }
 
 .event-image {
@@ -898,7 +901,7 @@ img {
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform .4s;
+    transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .event-card:hover .event-image img {
@@ -1003,6 +1006,7 @@ img {
 .event-price {
     font-size: 17px;
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
     color: var(--navy);
 }
 
@@ -1177,7 +1181,7 @@ img {
     color: #B9C2D0;
     font-size: 12px;
     margin-bottom: 15px;
-    transition: .2s;
+    transition: color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 .footer-column a:hover {
@@ -1287,6 +1291,10 @@ img {
     .nav-search {
         flex: 1;
         min-width: 180px;
+    }
+
+    .nav-search input {
+        font-size: 16px;
     }
 
     .featured-card {
@@ -1409,7 +1417,7 @@ img {
     <div class="navbar-inner">
 
         <a href="homelogin.php" class="logo">
-            <img src="antickets_logo.png" alt="ANTICKETS">
+            <img src="assets/images/antickets_logo.png" alt="ANTICKETS" width="140" height="44">
         </a>
 
         <button
@@ -1445,6 +1453,7 @@ img {
                     type="search"
                     id="topNavSearch"
                     placeholder="Search events..."
+                    aria-label="Search events"
                     autocomplete="off"
                 >
 
@@ -2085,7 +2094,7 @@ img {
             <a href="homelogin.php">
 
                 <img
-                    src="antickets_logo.png"
+                    src="assets/images/antickets_logo.png"
                     alt="ANTICKETS"
                 >
 

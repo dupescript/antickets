@@ -1,6 +1,7 @@
-﻿<?php
+<?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/config.php';
+antickets_session_start();
 
 date_default_timezone_set("Asia/Manila");
 
@@ -13,11 +14,7 @@ if (!isset($_SESSION['username']) && !isset($_SESSION['user_id']) && !isset($_SE
    DATABASE CONNECTION
 ========================================= */
 
-$conn = new mysqli("localhost", "root", "", "user");
-if ($conn->connect_error) { 
-    die("Connection failed: " . $conn->connect_error); 
-}
-$conn->set_charset("utf8mb4");
+$conn = antickets_db_connect();
 
 /* =========================================
    HELPERS & PARAMETERS
@@ -31,48 +28,117 @@ function e($value) {
    demo can show the success page without real payment verification. */
 define('PAYMENT_DEMO_MODE', true);
 
-$event_id = $_POST['event_id'] ?? $_GET['id'] ?? 1;
-$ticket_type = $_POST['ticket_type'] ?? $_GET['ticket_type'] ?? 'SVIP';
-// Server-side price: look up from ticket_types instead of trusting the client
-$pt_stmt = $conn->prepare("SELECT price, available_quantity, total_quantity FROM ticket_types WHERE ticket_name = ? AND id = ?");
-$pt_stmt->bind_param("si", $ticket_type, $event_id);
-$pt_stmt->execute();
-$pt_row = $pt_stmt->get_result()->fetch_assoc() ?: [];
-$unit_price = (float)($pt_row['price'] ?? 0);
-$available_qty  = (int)($pt_row['available_quantity'] ?? 0);
-$total_ticket_qty = (int)($pt_row['total_quantity'] ?? 0);
-// Clamp quantity to available stock and at least 1
-$quantity = max(1, min(
-    (int)($_POST['quantity'] ?? $_GET['quantity'] ?? 1),
-    $available_qty > 0 ? $available_qty : $total_ticket_qty
-));
-$subtotal = $unit_price * $quantity;
-$vat_rate = 0.12;
-$vat_amount = $subtotal * $vat_rate;
-$total_price = $subtotal + $vat_amount;
+require_once __DIR__ . '/includes/ticket_tiers.php';
 
-// Decrement available_quantity atomically if we have a live connection and stock remains
-if ($conn->connect_error === false && $available_qty > 0) {
-    $new_avail = $available_qty - $quantity;
-    $conn->prepare("UPDATE ticket_types SET available_quantity = ? WHERE ticket_name = ? AND id = ?")
-        ->bind_param("iii", $new_avail, $ticket_type, $event_id)
-        ->execute();
-}
+$event_id = (int)($_POST['event_id'] ?? $_GET['id'] ?? 1);
+$ticket_type = trim((string)($_POST['ticket_type'] ?? $_GET['ticket_type'] ?? 'SVIP'));
+$parts_in = array_map('trim', explode(',', $ticket_type, 2));
+$tier_name = $parts_in[0] ?? '';
+$seat_section = $parts_in[1] ?? '';
 
 $stmt = $conn->prepare("SELECT * FROM events WHERE id = ?");
 $stmt->bind_param("i", $event_id);
 $stmt->execute();
 $event = $stmt->get_result()->fetch_assoc();
+$stmt->close();
 
 if (!$event) {
     die("Event not found.");
 }
 
+$event_category = (string)($event['category'] ?? '');
+$canonical_tier = antickets_normalize_tier($tier_name, $event_category);
+
+// Server-side price & availability lookup from ticket_types (matched strictly by event_id + canonical tier name)
+$tt_stmt = $conn->prepare("SELECT id, ticket_name, price, available_quantity, total_quantity, status FROM ticket_types WHERE event_id = ?");
+$tt_stmt->bind_param("i", $event_id);
+$tt_stmt->execute();
+$event_tiers = $tt_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$tt_stmt->close();
+
+$matched_tier = null;
+foreach ($event_tiers as $et) {
+    $dbName = trim((string)$et['ticket_name']);
+    if ($canonical_tier !== null && strcasecmp($dbName, $canonical_tier) === 0) {
+        $matched_tier = $et;
+        break;
+    }
+    if (strcasecmp($dbName, $tier_name) === 0) {
+        $matched_tier = $et;
+        break;
+    }
+}
+
+$checkout_error = '';
+$qty_notice = '';
+$matched_tier_id = 0;
+$unit_price = 0.0;
+$available_qty = 0;
+
+if (!empty($event_tiers)) {
+    if ($matched_tier === null) {
+        $checkout_error = 'Selected ticket tier is not available for this event.';
+    } elseif (strtoupper(trim((string)($matched_tier['status'] ?? 'AVAILABLE'))) !== 'AVAILABLE') {
+        $checkout_error = 'Selected ticket tier is currently unavailable.';
+    } else {
+        $matched_tier_id = (int)$matched_tier['id'];
+        $unit_price = (float)$matched_tier['price'];
+        $available_qty = (int)$matched_tier['available_quantity'];
+        if ($available_qty <= 0) {
+            $checkout_error = 'Selected ticket tier is sold out.';
+        } else {
+            $canonical_db_tier = trim((string)$matched_tier['ticket_name']);
+            $ticket_type = $seat_section !== '' ? ($canonical_db_tier . ', ' . $seat_section) : $canonical_db_tier;
+        }
+    }
+} else {
+    // Event has no ticket_types rows configured: normalize tier label cleanly and use event fallback price
+    if ($canonical_tier !== null) {
+        $ticket_type = $seat_section !== '' ? ($canonical_tier . ', ' . $seat_section) : $canonical_tier;
+    }
+    $unit_price = (float)($event['price'] ?? 0);
+    $available_qty = max(1, (int)($event['capacity'] ?? 4));
+}
+
+// Seat selection UI limits orders to 1..4 tickets per transaction
+$max_per_order = 4;
+$is_complete_payment_post = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_payment']));
+$requested_qty = (int)($_POST['quantity'] ?? $_GET['quantity'] ?? 1);
+$max_allowed = $available_qty > 0 ? min($max_per_order, $available_qty) : 1;
+
+if ($is_complete_payment_post) {
+    if ($requested_qty < 1 || $requested_qty > $max_per_order) {
+        if ($checkout_error === '') {
+            $checkout_error = 'Quantity must be between 1 and ' . $max_per_order . ' tickets per order.';
+        }
+        $quantity = max(1, min($requested_qty, $max_allowed));
+    } elseif ($available_qty > 0 && $requested_qty > $available_qty) {
+        if ($checkout_error === '') {
+            $checkout_error = 'Only ' . $available_qty . ' ticket(s) remaining for this tier.';
+        }
+        $quantity = $available_qty;
+    } else {
+        $quantity = $requested_qty;
+    }
+} else {
+    $quantity = max(1, min($requested_qty, $max_allowed));
+    if ($checkout_error === '' && $available_qty > 0 && $requested_qty > $available_qty) {
+        $qty_notice = 'Requested ' . $requested_qty . ' ticket(s), but only ' . $available_qty . ' remaining — quantity adjusted to ' . $quantity . '.';
+    } elseif ($checkout_error === '' && $requested_qty > $max_per_order) {
+        $qty_notice = 'Maximum ' . $max_per_order . ' tickets per order — quantity adjusted to ' . $quantity . '.';
+    }
+}
+
+$subtotal = $unit_price * $quantity;
+$vat_rate = 0.12;
+$vat_amount = $subtotal * $vat_rate;
+$total_price = $subtotal + $vat_amount;
+
 /* =========================================
    CURRENT USER & EMAIL VERIFICATION STATE
    ========================================= */
 
-require_once __DIR__ . '/verification.php';
+require_once __DIR__ . '/includes/verification.php';
 
 $current_user = [];
 if (!empty($_SESSION['username'])) {
@@ -104,7 +170,10 @@ $checkout_return = 'payment.php?id=' . urlencode((string)$event_id)
 
 /* "Resend Verification Email" button in the modal. */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['resend_verification'])) {
-    if ($current_user_id > 0 && !empty($current_user['email'])) {
+    if (!antickets_verify_csrf()) {
+        $verification_notice = 'Invalid security token. Please refresh and try again.';
+        $verification_notice_type = 'error';
+    } elseif ($current_user_id > 0 && !empty($current_user['email'])) {
         $verify = antickets_send_verification_email(
             $conn,
             $current_user_id,
@@ -130,7 +199,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['resend_verification']
 ========================================= */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_payment'])) {
-    if (!$user_is_verified) {
+    if (!antickets_verify_csrf()) {
+        $checkout_error = 'Invalid security token. Please refresh the page and try again.';
+    } elseif (!$user_is_verified) {
         /* Backend gate: block payment and auto-send a verification email. */
         $verification_required = true;
 
@@ -155,88 +226,130 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_payment'])) 
             $verification_notice = 'Please log in again so we can verify your email before payment.';
             $verification_notice_type = 'error';
         }
-    } else {
-    $ticket_no = "ANT-" . rand(1000, 9999);
+    } elseif ($checkout_error === '') {
     $user_name = trim($_POST['fullname'] ?? '');
     $user_email = trim($_POST['email'] ?? '');
     $user_phone = preg_replace('/\D/', '', trim($_POST['phone'] ?? ''));
     if (strlen($user_phone) !== 11) {
-        die("Contact number must be exactly 11 digits.");
-    }
-    
-    $order_event_id = (int)($event['id'] ?? $event_id);
-    $order_user_id = (int)($_SESSION['id'] ?? $_SESSION['user_id'] ?? 0);
-    $order_qty = (int)$quantity;
-    $order_total = (float)$total_price;
-
-    $pay_labels = ['credit' => 'Credit Card', 'debit' => 'Debit Card', 'qr' => 'QR Payment'];
-    $pay_key = $_POST['pay_method'] ?? 'credit';
-    $order_method = $pay_labels[$pay_key] ?? 'Credit Card';
-
-    $card_digits = preg_replace('/\D/', '', $_POST['card_number'] ?? '');
-    $card_last4 = ($order_method !== 'QR Payment' && strlen($card_digits) >= 4) ? substr($card_digits, -4) : '';
-
-    $payment_status = ($pay_key === 'qr' && !PAYMENT_DEMO_MODE) ? 'Pending' : 'Paid';
-    $payment_ref = ($pay_key === 'qr') ? ('QR-' . strtoupper(substr(md5($ticket_no . time()), 0, 10))) : null;
-
-    $ins = $conn->prepare("INSERT INTO orders (event_id, user_id, ticket_type, quantity, total_price, pay_method, payment_status, payment_ref, ticket_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $ins->bind_param("iisidssss", $order_event_id, $order_user_id, $ticket_type, $order_qty, $order_total, $order_method, $payment_status, $payment_ref, $ticket_no);
-    $ins->execute();
-    $ins->close();
-
-    $att = $conn->prepare("INSERT INTO attendees (event_id, name, email, ticket_type, ticket_no) VALUES (?, ?, ?, ?, ?)");
-    $att->bind_param("issss", $order_event_id, $user_name, $user_email, $ticket_type, $ticket_no);
-    $att->execute();
-    $att->close();
-
-    if ($order_user_id > 0) {
-        $notifTitle = ($payment_status === 'Pending') ? 'Ticket booking submitted' : 'Ticket purchase confirmed';
-        $notifMsg = ($payment_status === 'Pending')
-            ? 'Your booking for ' . ($event['title'] ?? 'an event') . ' was submitted and is pending payment verification. Ref: ' . $ticket_no
-            : 'You successfully booked ' . $quantity . ' ticket(s) for ' . ($event['title'] ?? 'an event') . '. Ref: ' . $ticket_no;
-        $notifType = 'ticket';
-        $n = $conn->prepare("INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)");
-        if ($n) { $n->bind_param("isss", $order_user_id, $notifTitle, $notifMsg, $notifType); $n->execute(); $n->close(); }
-    }
-
-    require_once __DIR__ . '/mail_config.php';
-    $body = '<div style="font-family:Arial,sans-serif;background:#F4F7FA;padding:24px;"><div style="max-width:560px;margin:auto;background:#fff;border-radius:12px;padding:24px;"><h2 style="color:#102A43;margin-top:0;">Order Confirmation</h2><p>Hi '.htmlspecialchars($user_name).',</p><p>Your order has been received.</p><p><strong>Ticket No:</strong> '.htmlspecialchars($ticket_no).'<br><strong>Event:</strong> '.htmlspecialchars($event['title'] ?? '').'<br><strong>Section:</strong> '.htmlspecialchars($ticket_type).'<br><strong>Qty:</strong> '.(int)$quantity.'<br><strong>Subtotal:</strong> ₱'.number_format($subtotal,2).'<br><strong>VAT (12%):</strong> ₱'.number_format($vat_amount,2).'<br><strong>Total:</strong> ₱'.number_format($total_price,2).'<br><strong>Payment Status:</strong> '.htmlspecialchars($payment_status).'</p><p style="color:#627D98;font-size:13px;">Please confirm this email before printing your e-ticket.</p><p style="color:#94A3B8;font-size:12px;margin-top:14px;">This is an automated message. Please do not reply to this email.</p></div></div>';
-    $mailResult = antickets_send_mail($user_email, $user_name, 'ANTICKETS Order Confirmation (' . $ticket_no . ')', $body);
-    $email_sent = $mailResult['ok'];
-    $email_error = $mailResult['error'];
-    if (!$email_sent) error_log('ANTICKETS order email failed: ' . $email_error);
-
-    $_SESSION['last_ticket'] = [
-        'ticket_no'      => $ticket_no,
-        'event_id'       => $order_event_id,
-        'event_name'     => $event['title'] ?? $event['event_name'] ?? 'EVENT NAME',
-        'venue'          => $event['venue'] ?? 'Philippine Arena',
-        'date'           => $event['event_date'] ?? $event['date'] ?? 'Tue, Sep 29, 2026',
-        'time'           => $event['event_time'] ?? '',
-        'image'          => $event['image'] ?? $event['image_path'] ?? '',
-        'pay_method'     => $order_method,
-        'payment_status' => $payment_status,
-        'payment_ref'    => $payment_ref,
-        'card_last4'     => $card_last4,
-        'ticket_type'    => $ticket_type,
-        'quantity'       => $quantity,
-        'unit_price'     => $unit_price,
-        'subtotal'       => $subtotal,
-        'vat_rate'       => $vat_rate,
-        'vat_amount'     => $vat_amount,
-        'total'          => $total_price,
-        'name'           => $user_name,
-        'email'          => $user_email,
-        'phone'          => $user_phone,
-        'email_sent'     => $email_sent,
-        'email_error'    => $email_error
-    ];
-    if ($pay_key === 'qr' && PAYMENT_DEMO_MODE) {
-        header("Location: payment_success.php");
+        $checkout_error = "Contact number must be exactly 11 digits.";
     } else {
-        header("Location: eticket.php");
+        $order_event_id = (int)($event['id'] ?? $event_id);
+        $order_user_id = (int)($_SESSION['id'] ?? $_SESSION['user_id'] ?? 0);
+        $order_qty = (int)$quantity;
+        $order_total = (float)$total_price;
+
+        $pay_labels = ['credit' => 'Credit Card', 'debit' => 'Debit Card', 'qr' => 'QR Payment'];
+        $pay_key = $_POST['pay_method'] ?? 'credit';
+        $order_method = $pay_labels[$pay_key] ?? 'Credit Card';
+
+        $card_digits = preg_replace('/\D/', '', $_POST['card_number'] ?? '');
+        $card_last4 = ($order_method !== 'QR Payment' && strlen($card_digits) >= 4) ? substr($card_digits, -4) : '';
+
+        // Generate a unique cryptographically random ticket number
+        $ticket_no = '';
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $cand = 'ANT-' . strtoupper(bin2hex(random_bytes(4)));
+            $chk = $conn->prepare("SELECT id FROM orders WHERE ticket_no = ? LIMIT 1");
+            $chk->bind_param("s", $cand);
+            $chk->execute();
+            $exists = $chk->get_result()->num_rows > 0;
+            $chk->close();
+            if (!$exists) {
+                $ticket_no = $cand;
+                break;
+            }
+        }
+        if ($ticket_no === '') {
+            $ticket_no = 'ANT-' . strtoupper(bin2hex(random_bytes(5)));
+        }
+
+        $payment_status = ($pay_key === 'qr' && !PAYMENT_DEMO_MODE) ? 'Pending' : 'Paid';
+        $payment_ref = ($pay_key === 'qr') ? ('QR-' . strtoupper(substr(hash('sha256', $ticket_no . microtime(true)), 0, 10))) : null;
+
+        try {
+            $conn->begin_transaction();
+
+            if ($matched_tier_id > 0) {
+                $dec = $conn->prepare("UPDATE ticket_types SET available_quantity = available_quantity - ?, sold_quantity = sold_quantity + ? WHERE id = ? AND UPPER(IFNULL(status, 'AVAILABLE')) = 'AVAILABLE' AND available_quantity >= ?");
+                $dec->bind_param("iiii", $order_qty, $order_qty, $matched_tier_id, $order_qty);
+                $dec->execute();
+                $dec_rows = $dec->affected_rows;
+                $dec->close();
+                if ($dec_rows !== 1) {
+                    throw new RuntimeException('Not enough tickets left for the selected section.');
+                }
+            }
+
+            $ins = $conn->prepare("INSERT INTO orders (event_id, user_id, ticket_type, quantity, total_price, pay_method, payment_status, payment_ref, ticket_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $ins->bind_param("iisidssss", $order_event_id, $order_user_id, $ticket_type, $order_qty, $order_total, $order_method, $payment_status, $payment_ref, $ticket_no);
+            $ins->execute();
+            $ins->close();
+
+            $att = $conn->prepare("INSERT INTO attendees (event_id, name, email, ticket_type, ticket_no) VALUES (?, ?, ?, ?, ?)");
+            for ($i = 1; $i <= $order_qty; $i++) {
+                $att_ticket_no = ($order_qty === 1) ? $ticket_no : ($ticket_no . '-' . $i);
+                $att->bind_param("issss", $order_event_id, $user_name, $user_email, $ticket_type, $att_ticket_no);
+                $att->execute();
+            }
+            $att->close();
+
+            if ($order_user_id > 0) {
+                $notifTitle = ($payment_status === 'Pending') ? 'Ticket booking submitted' : 'Ticket purchase confirmed';
+                $notifMsg = ($payment_status === 'Pending')
+                    ? 'Your booking for ' . ($event['title'] ?? 'an event') . ' was submitted and is pending payment verification. Ref: ' . $ticket_no
+                    : 'You successfully booked ' . $quantity . ' ticket(s) for ' . ($event['title'] ?? 'an event') . '. Ref: ' . $ticket_no;
+                $notifType = 'ticket';
+                $n = $conn->prepare("INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)");
+                if ($n) { $n->bind_param("isss", $order_user_id, $notifTitle, $notifMsg, $notifType); $n->execute(); $n->close(); }
+            }
+
+            $conn->commit();
+        } catch (Throwable $txErr) {
+            $conn->rollback();
+            $checkout_error = $txErr instanceof RuntimeException ? $txErr->getMessage() : 'Checkout could not be completed. Please try again.';
+        }
+
+        if ($checkout_error === '') {
+            require_once __DIR__ . '/includes/mail_config.php';
+            $body = '<div style="font-family:Arial,sans-serif;background:#F4F7FA;padding:24px;"><div style="max-width:560px;margin:auto;background:#fff;border-radius:12px;padding:24px;"><h2 style="color:#102A43;margin-top:0;">Order Confirmation</h2><p>Hi '.htmlspecialchars($user_name, ENT_QUOTES, 'UTF-8').',</p><p>Your order has been received.</p><p><strong>Ticket No:</strong> '.htmlspecialchars($ticket_no, ENT_QUOTES, 'UTF-8').'<br><strong>Event:</strong> '.htmlspecialchars((string)($event['title'] ?? ''), ENT_QUOTES, 'UTF-8').'<br><strong>Section:</strong> '.htmlspecialchars($ticket_type, ENT_QUOTES, 'UTF-8').'<br><strong>Qty:</strong> '.(int)$quantity.'<br><strong>Subtotal:</strong> ₱'.number_format($subtotal,2).'<br><strong>VAT (12%):</strong> ₱'.number_format($vat_amount,2).'<br><strong>Total:</strong> ₱'.number_format($total_price,2).'<br><strong>Payment Status:</strong> '.htmlspecialchars($payment_status, ENT_QUOTES, 'UTF-8').'</p><p style="color:#627D98;font-size:13px;">Please confirm this email before printing your e-ticket.</p><p style="color:#94A3B8;font-size:12px;margin-top:14px;">This is an automated message. Please do not reply to this email.</p></div></div>';
+            $mailResult = antickets_send_mail($user_email, $user_name, 'ANTICKETS Order Confirmation (' . $ticket_no . ')', $body);
+            $email_sent = $mailResult['ok'];
+            $email_error = $mailResult['error'];
+            if (!$email_sent) error_log('ANTICKETS order email failed: ' . $email_error);
+
+            $_SESSION['last_ticket'] = [
+                'ticket_no'      => $ticket_no,
+                'event_id'       => $order_event_id,
+                'event_name'     => $event['title'] ?? $event['event_name'] ?? 'EVENT NAME',
+                'venue'          => $event['venue'] ?? 'Philippine Arena',
+                'date'           => $event['event_date'] ?? $event['date'] ?? 'Tue, Sep 29, 2026',
+                'time'           => $event['event_time'] ?? '',
+                'image'          => $event['image'] ?? $event['image_path'] ?? '',
+                'pay_method'     => $order_method,
+                'payment_status' => $payment_status,
+                'payment_ref'    => $payment_ref,
+                'card_last4'     => $card_last4,
+                'ticket_type'    => $ticket_type,
+                'quantity'       => $quantity,
+                'unit_price'     => $unit_price,
+                'subtotal'       => $subtotal,
+                'vat_rate'       => $vat_rate,
+                'vat_amount'     => $vat_amount,
+                'total'          => $total_price,
+                'name'           => $user_name,
+                'email'          => $user_email,
+                'phone'          => $user_phone,
+                'email_sent'     => $email_sent,
+                'email_error'    => $email_error
+            ];
+            if ($pay_key === 'qr' && PAYMENT_DEMO_MODE) {
+                header("Location: payment_success.php");
+            } else {
+                header("Location: eticket.php");
+            }
+            exit();
+        }
     }
-    exit();
     }
 }
 
@@ -380,8 +493,10 @@ $conn->close();
         }
 
         .back-btn {
-            width: 40px;
-            height: 40px;
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+            min-height: 44px;
             border-radius: 50%;
             background: white;
             border: 1px solid var(--border);
@@ -389,15 +504,16 @@ $conn->close();
             align-items: center;
             justify-content: center;
             color: var(--navy);
-            transition: .2s;
+            transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease, border-color 160ms ease;
         }
 
         .back-btn:hover { background: var(--red); color: white; border-color: var(--red); }
+        .back-btn:active { transform: scale(0.97); }
 
         .title-inner h1 {
-            font-family: "Lora", serif;
+            font-family: "DM Sans", sans-serif;
             font-size: 26px;
-            font-weight: 700;
+            font-weight: 800;
         }
 
         /* Main Grid */
@@ -451,12 +567,12 @@ $conn->close();
             border: 1px solid var(--border);
             border-radius: 8px;
             background: var(--background);
-            font-size: 13px;
+            font-size: 16px;
             font-weight: 600;
             outline: none;
             padding: 0 16px;
             color: var(--navy);
-            transition: border-color .2s;
+            transition: border-color 160ms ease, background-color 160ms ease;
         }
 
         .pill-input:focus { border-color: var(--red); background: white; }
@@ -471,6 +587,7 @@ $conn->close();
 
         .pay-tile {
             position: relative;
+            min-height: 48px;
             padding: 16px 12px;
             border: 1px solid var(--border);
             border-radius: 10px;
@@ -483,8 +600,9 @@ $conn->close();
             cursor: pointer;
             font-size: 12px;
             font-weight: 700;
-            transition: .2s;
+            transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms ease, background-color 160ms ease, color 160ms ease;
         }
+        .pay-tile:active { transform: scale(0.97); }
 
         .pay-tile input { position: absolute; opacity: 0; pointer-events: none; }
         .pay-tile i { font-size: 22px; color: var(--navy); }
@@ -534,6 +652,7 @@ $conn->close();
             font-size: 24px;
             color: var(--red);
             font-weight: 800;
+            font-variant-numeric: tabular-nums;
         }
 
         .btn-pay {
@@ -548,10 +667,11 @@ $conn->close();
             font-weight: 800;
             letter-spacing: 1px;
             text-transform: uppercase;
-            transition: background .2s, transform .2s;
+            transition: background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
         }
 
         .btn-pay:hover { background: var(--red-dark); transform: translateY(-1px); }
+        .btn-pay:active { transform: scale(0.97); }
 
         /* Right Column E-Ticket Card */
         .right-col {
@@ -639,6 +759,7 @@ $conn->close();
         .meta-cell strong {
             font-size: 13px;
             color: var(--navy);
+            font-variant-numeric: tabular-nums;
         }
 
         .customer-preview {
@@ -655,10 +776,12 @@ $conn->close();
         .customer-preview div {
             display: flex;
             justify-content: space-between;
+            gap: 12px;
+            align-items: flex-start;
         }
 
-        .customer-preview span { color: var(--muted); }
-        .customer-preview strong { color: var(--navy); }
+        .customer-preview span { color: var(--muted); flex-shrink: 0; }
+        .customer-preview strong { color: var(--navy); min-width: 0; overflow-wrap: anywhere; text-align: right; }
 
         .download-box {
             display: flex;
@@ -666,6 +789,7 @@ $conn->close();
             justify-content: center;
             gap: 10px;
             width: 100%;
+            min-height: 44px;
             margin-top: 16px;
             padding: 14px;
             background: var(--cream);
@@ -674,8 +798,9 @@ $conn->close();
             color: var(--navy);
             font-size: 12px;
             font-weight: 800;
-            transition: .2s;
+            transition: background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
         }
+        .download-box:active { transform: scale(0.97); }
 
         .download-box:hover { background: var(--yellow); }
         .download-note { margin-top: 8px; font-size: 11px; color: var(--red); text-align: center; }
@@ -719,7 +844,7 @@ $conn->close();
             background: #fff;
             border-radius: 14px;
             border: 1px solid var(--border);
-            box-shadow: 0 24px 60px rgba(16, 42, 67, .28);
+            box-shadow: 0 10px 28px rgba(16, 42, 67, .14);
             padding: 28px;
             text-align: center;
         }
@@ -802,8 +927,9 @@ $conn->close();
         @media (max-width: 600px) {
             .navbar-inner {
                 min-height: 68px;
-                padding: 0 16px;
+                padding: 10px 16px;
                 gap: 12px;
+                flex-wrap: wrap;
             }
 
             .logo img { width: 112px; height: 42px; }
@@ -813,11 +939,15 @@ $conn->close();
             .nav-link {
                 font-size: 11px;
                 letter-spacing: .5px;
-                padding: 8px 0;
+                padding: 10px 0;
+                min-height: 44px;
+                display: inline-flex;
+                align-items: center;
             }
 
             .login-btn {
-                padding: 10px 12px;
+                padding: 10px 14px;
+                min-height: 44px;
                 font-size: 11px;
                 gap: 6px;
             }
@@ -825,6 +955,20 @@ $conn->close();
             .title-inner { padding: 0 18px; }
 
             .main-container { padding: 20px 16px 40px; }
+        }
+
+        @media (max-width: 480px) {
+            .pay-tiles { grid-template-columns: 1fr; }
+            .pay-tile { flex-direction: row; justify-content: flex-start; padding: 12px 16px; }
+            .card-row { grid-template-columns: 1fr; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+            }
         }
     </style>
 </head>
@@ -834,7 +978,7 @@ $conn->close();
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_page; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">
@@ -854,7 +998,7 @@ $conn->close();
     <!-- TITLE / BREADCRUMB -->
     <div class="title-bar">
         <div class="title-inner">
-            <a href="javascript:history.back()" class="back-btn" title="Back">
+            <a href="javascript:history.back()" class="back-btn" title="Back" aria-label="Go back">
                 <i class="fa-solid fa-arrow-left"></i>
             </a>
             <h1>Checkout & Payment</h1>
@@ -875,6 +1019,20 @@ $conn->close();
             </div>
         <?php endif; ?>
 
+        <?php if ($qty_notice !== ''): ?>
+            <div class="verify-banner error">
+                <i class="fa-solid fa-circle-info"></i>
+                <span><?php echo e($qty_notice); ?></span>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($checkout_error !== ''): ?>
+            <div class="verify-banner error">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span><?php echo e($checkout_error); ?></span>
+            </div>
+        <?php endif; ?>
+
         <?php if ($verification_required): ?>
             <div class="verify-banner error">
                 <i class="fa-solid fa-triangle-exclamation"></i>
@@ -883,6 +1041,7 @@ $conn->close();
         <?php endif; ?>
 
         <form method="POST" id="payForm" class="page-grid<?php echo $verification_required ? ' payment-locked' : ''; ?>">
+            <?php echo antickets_csrf_field(); ?>
             <input type="hidden" name="event_id" value="<?php echo (int)$event_id; ?>">
             <input type="hidden" name="ticket_type" value="<?php echo e($ticket_type); ?>">
             <input type="hidden" name="unit_price" value="<?php echo e($unit_price); ?>">
@@ -895,9 +1054,9 @@ $conn->close();
                 <div class="box">
                     <h2><i class="fa-regular fa-address-card" style="color: var(--red); margin-right: 8px;"></i> Contact Details</h2>
                     <div class="field-group">
-                        <input class="pill-input" type="text" name="fullname" id="fullname" required placeholder="Full Name" value="<?php echo e($me['fullname'] ?? ''); ?>">
-                        <input class="pill-input" type="email" name="email" id="email" required placeholder="Email Address" value="<?php echo e($me['email'] ?? ''); ?>">
-                        <input class="pill-input" type="text" name="phone" id="phone" required placeholder="09XXXXXXXXX" inputmode="numeric" maxlength="11" pattern="[0-9]{11}" title="Enter exactly 11 digits">
+                        <input class="pill-input" type="text" name="fullname" id="fullname" required placeholder="Full Name" aria-label="Full Name" value="<?php echo e($me['fullname'] ?? ''); ?>">
+                        <input class="pill-input" type="email" name="email" id="email" required placeholder="Email Address" aria-label="Email Address" value="<?php echo e($me['email'] ?? ''); ?>">
+                        <input class="pill-input" type="text" name="phone" id="phone" required placeholder="09XXXXXXXXX" aria-label="Phone Number" inputmode="numeric" maxlength="11" pattern="[0-9]{11}" title="Enter exactly 11 digits">
                     </div>
                 </div>
 
@@ -1060,6 +1219,7 @@ $conn->close();
 
                     <div class="verify-modal-actions">
                         <form method="POST" action="payment.php">
+                            <?php echo antickets_csrf_field(); ?>
                             <input type="hidden" name="event_id" value="<?php echo (int)$event_id; ?>">
                             <input type="hidden" name="ticket_type" value="<?php echo e($ticket_type); ?>">
                             <input type="hidden" name="unit_price" value="<?php echo e($unit_price); ?>">

@@ -1,6 +1,7 @@
-﻿<?php
+<?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 $is_logged_in = isset($_SESSION['username']) || isset($_SESSION['user_id']) || isset($_SESSION['user']);
 
@@ -10,17 +11,13 @@ function e($value) {
 
 // Handle Form Submission before rendering HTML
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-
-    if (file_exists('config.php')) {
-        require_once 'config.php';
-    } else {
-        $data = new mysqli("localhost", "root", "", "user");
+    if (!antickets_verify_csrf()) {
+        header("Location: create.php?error=" . urlencode('Invalid security token. Please refresh and try again.'));
+        exit();
     }
 
-    if ($data->connect_error) {
-        die("Connection failed: " . $data->connect_error);
-    }
-    $data->set_charset("utf8mb4");
+    require_once __DIR__ . '/includes/config.php';
+    $data = antickets_db_connect();
 
     $username = trim($_POST['username'] ?? '');
     $fullname = trim($_POST['fullname'] ?? '');
@@ -58,17 +55,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $usertype = "user";
         $email_verified = 0;
 
-        // 3. Insert user into 'login' table
+        // 3. Hash password and insert user into 'login' table
+        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
         $insert_stmt = mysqli_prepare($data, "INSERT INTO login (username, fullname, email, email_verified, password, usertype) VALUES (?, ?, ?, ?, ?, ?)");
-        mysqli_stmt_bind_param($insert_stmt, "sssiss", $username, $fullname, $email, $email_verified, $password, $usertype);
-
-        // Hash password before storing
-$password = password_hash($password, PASSWORD_DEFAULT);
+        mysqli_stmt_bind_param($insert_stmt, "sssiss", $username, $fullname, $email, $email_verified, $hashed_password, $usertype);
 
 if (mysqli_stmt_execute($insert_stmt)) {
             $new_user_id = (int)mysqli_insert_id($data);
 
-            require_once __DIR__ . '/verification.php';
+            require_once __DIR__ . '/includes/verification.php';
             $verify = antickets_send_verification_email($data, $new_user_id, $email, $fullname);
             if (!$verify['ok']) error_log('ANTICKETS verify email failed: ' . $verify['error']);
 
@@ -343,7 +338,7 @@ $events_link = 'event.php';
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_link; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">
@@ -375,6 +370,7 @@ $events_link = 'event.php';
             <?php endif; ?>
 
             <form action="create.php" method="POST" id="signupForm">
+                <?php echo antickets_csrf_field(); ?>
 
                 <div class="form-group">
                     <label for="username">Username</label>
@@ -419,7 +415,7 @@ $events_link = 'event.php';
     <footer class="footer">
         <div class="footer-inner">
             <a href="<?php echo $home_link; ?>" class="footer-brand">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
             <div class="footer-links">
                 <a href="about.php" class="footer-link">About Us</a>

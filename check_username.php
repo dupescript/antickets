@@ -1,12 +1,13 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 
-$conn = new mysqli("localhost", "root", "", "user");
-if ($conn->connect_error) {
+define('ANTICKETS_LAZY_DB', true);
+require_once __DIR__ . '/includes/config.php';
+$conn = antickets_db_connect(false);
+if (!$conn || $conn->connect_error) {
     echo json_encode(['exists' => false, 'error' => 'DB error']);
     exit;
 }
-$conn->set_charset("utf8mb4");
 
 $field = $_GET['field'] ?? 'username';
 $value = trim($_GET['value'] ?? '');

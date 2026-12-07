@@ -1,22 +1,18 @@
-﻿<?php
+<?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 // Handle Form Submission before rendering HTML
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-
-    if (file_exists('config.php')) {
-        require_once 'config.php';
+    if (!antickets_verify_csrf()) {
+        echo "<script>alert('Invalid security token. Please refresh and try again.');</script>";
     } else {
-        $data = new mysqli("localhost", "root", "", "user");
-    }
+    require_once __DIR__ . '/includes/config.php';
+    $data = antickets_db_connect();
 
-    if ($data->connect_error) {
-        die("Connection failed: " . $data->connect_error);
-    }
-
-    $userInput = trim($_POST["username"]);
-    $password  = trim($_POST["password"]);
+    $userInput = trim((string)($_POST["username"] ?? ''));
+    $password  = (string)($_POST["password"] ?? '');
 
     // Check by username OR email using prepared statements
     $stmt = $data->prepare("SELECT * FROM login WHERE username = ? OR email = ? LIMIT 1");
@@ -26,14 +22,31 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     if ($result && $row = $result->fetch_assoc()) {
 
-        $db_password = $row['password'];
+        $db_password = (string)($row['password'] ?? '');
 
-        // Verify password (plain text or hashed)
-        $is_valid = password_verify($password, $db_password) || ($password === $db_password);
+        // Verify password: password_hash() digests use password_verify(); legacy plaintext uses hash_equals() and upgrades on login
+        $pw_info = password_get_info($db_password);
+        $is_hashed = ($pw_info['algo'] ?? null) !== null;
+        $is_valid = $is_hashed
+            ? password_verify($password, $db_password)
+            : ($db_password !== '' && hash_equals($db_password, $password));
 
         if ($is_valid && strtoupper($row['status'] ?? 'ACTIVE') === 'INACTIVE') {
             echo "<script>alert('This account has been deactivated. Please contact the administrator.');</script>";
         } elseif ($is_valid) {
+            if (!$is_hashed || password_needs_rehash($db_password, PASSWORD_DEFAULT)) {
+                $rehash = password_hash($password, PASSWORD_DEFAULT);
+                $upPw = $data->prepare("UPDATE login SET password = ? WHERE id = ?");
+                if ($upPw) {
+                    $upPw->bind_param("si", $rehash, $row["id"]);
+                    $upPw->execute();
+                    $upPw->close();
+                }
+            }
+
+            // Prevent session fixation
+            session_regenerate_id(true);
+
             // Remember when the user last logged in
             $lastLogin = $data->prepare("UPDATE login SET last_login = NOW() WHERE id = ?");
             $lastLogin->bind_param("i", $row["id"]);
@@ -46,13 +59,17 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $_SESSION["usertype"] = strtolower(trim($row["usertype"]));
             $_SESSION["email_verified"] = (int)($row["email_verified"] ?? 0);
 
+            $next = (string)($_GET['redirect'] ?? '');
             if ($_SESSION["usertype"] === "admin") {
-                header("Location: admindashboard.php");
+                if (preg_match('/^admin\/[A-Za-z0-9_]+\.php(\?[A-Za-z0-9_=&%-]*)?$/', $next)) {
+                    header("Location: " . $next);
+                } else {
+                    header("Location: admin/admindashboard.php");
+                }
                 exit();
             } else {
                 // Return to the page the user was heading to
-                $next = $_GET['redirect'] ?? '';
-                if (preg_match('/^[A-Za-z0-9_]+\.php(\?[A-Za-z0-9_=&]*)?$/', $next)) {
+                if (preg_match('/^[A-Za-z0-9_]+\.php(\?[A-Za-z0-9_=&%-]*)?$/', $next)) {
                     header("Location: " . $next);
                 } else {
                     header("Location: homelogin.php");
@@ -64,6 +81,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
     } else {
         echo "<script>alert('Username or password incorrect');</script>";
+    }
     }
 }
 
@@ -325,7 +343,7 @@ $events_link = 'event.php';
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_link; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">
@@ -351,6 +369,7 @@ $events_link = 'event.php';
             </div>
 
             <form action="" method="POST">
+                <?php echo antickets_csrf_field(); ?>
 
                 <div class="form-group">
                     <label for="username">Username / Email</label>
@@ -383,7 +402,7 @@ $events_link = 'event.php';
     <footer class="footer">
         <div class="footer-inner">
             <a href="<?php echo $home_link; ?>" class="footer-brand">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
             <div class="footer-links">
                 <a href="about.php" class="footer-link">About Us</a>
