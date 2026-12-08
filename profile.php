@@ -1,6 +1,7 @@
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/config.php';
+antickets_session_start();
 
 date_default_timezone_set("Asia/Manila");
 
@@ -17,13 +18,8 @@ $is_logged_in = true;
    DATABASE CONNECTION
 ========================================= */
 
-$conn = new mysqli("localhost", "root", "", "user");
-
-if ($conn->connect_error) {
-    die("Database Connection Failed: " . $conn->connect_error);
-}
-$conn->set_charset("utf8mb4");
-require_once __DIR__ . '/verification.php';
+$conn = antickets_db_connect();
+require_once __DIR__ . '/includes/verification.php';
 
 /* =========================================
    HELPERS & DATA FETCH
@@ -59,7 +55,10 @@ if (!isset($_SESSION['dob'])) {
    PROCESS FORM SUBMISSION
 ========================================= */
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_verification'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !antickets_verify_csrf()) {
+    $message = 'Invalid security token. Please refresh and try again.';
+    $message_type = 'error';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_verification'])) {
 
     if ($user_id > 0 && !empty($user['email'])) {
         $verify = antickets_send_verification_email(
@@ -114,7 +113,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_verification']))
 
     // Validate strong password when changing it
     if (!$has_error && !empty($new_password)) {
-        if ($old_password !== ($user['password'] ?? '')) {
+        $db_pw = (string)($user['password'] ?? '');
+        $pw_info = password_get_info($db_pw);
+        $is_hashed = ($pw_info['algo'] ?? null) !== null;
+        $old_ok = $is_hashed
+            ? password_verify($old_password, $db_pw)
+            : ($db_pw !== '' && hash_equals($db_pw, $old_password));
+
+        if (!$old_ok) {
             $message = "Incorrect old password.";
             $message_type = "error";
             $has_error = true;
@@ -129,13 +135,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_verification']))
         }
     }
 
-    if (!$has_error) {
+    if (!$has_error && $user_id > 0) {
         if (!empty($new_password)) {
-            $update_stmt = $conn->prepare("UPDATE login SET fullname = ?, email = ?, password = ?, email_verified = COALESCE(?, email_verified) WHERE username = ?");
-            $update_stmt->bind_param("sssis", $fullname, $email, $new_password, $new_email_verified, $username);
+            $hashed_new_password = password_hash($new_password, PASSWORD_DEFAULT);
+            $update_stmt = $conn->prepare("UPDATE login SET fullname = ?, email = ?, password = ?, email_verified = COALESCE(?, email_verified) WHERE id = ?");
+            $update_stmt->bind_param("sssii", $fullname, $email, $hashed_new_password, $new_email_verified, $user_id);
         } else {
-            $update_stmt = $conn->prepare("UPDATE login SET fullname = ?, email = ?, email_verified = COALESCE(?, email_verified) WHERE username = ?");
-            $update_stmt->bind_param("sssi", $fullname, $email, $new_email_verified, $username);
+            $update_stmt = $conn->prepare("UPDATE login SET fullname = ?, email = ?, email_verified = COALESCE(?, email_verified) WHERE id = ?");
+            $update_stmt->bind_param("ssii", $fullname, $email, $new_email_verified, $user_id);
         }
         $update_stmt->execute();
         $update_stmt->close();
@@ -598,7 +605,7 @@ $is_verified = !empty($user['email_verified']);
     <header class="navbar">
         <div class="navbar-inner">
             <a href="homelogin.php" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">
@@ -679,6 +686,7 @@ $is_verified = !empty($user['email_verified']);
                 <?php endif; ?>
 
                 <form action="profile.php" method="POST">
+                    <?php echo antickets_csrf_field(); ?>
                     <div class="form-grid">
                         <!-- Full Name -->
                         <div class="form-group">
@@ -751,6 +759,7 @@ $is_verified = !empty($user['email_verified']);
 
                 <?php if (!$is_verified): ?>
                     <form method="POST" action="profile.php" style="margin-top:16px;">
+                        <?php echo antickets_csrf_field(); ?>
                         <button type="submit" name="send_verification" value="1" class="btn-verify">
                             <i class="fa-solid fa-paper-plane"></i> Verify Email
                         </button>

@@ -1,6 +1,7 @@
-﻿<?php
+<?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 $is_logged_in = isset($_SESSION['username']) || isset($_SESSION['user_id']) || isset($_SESSION['user']);
 
@@ -12,6 +13,10 @@ $notice = '';
 $notice_type = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!antickets_verify_csrf()) {
+        $notice = "Invalid security token. Please refresh and try again.";
+        $notice_type = "error";
+    } else {
     $name    = trim($_POST['name'] ?? '');
     $email   = trim($_POST['email'] ?? '');
     $subject = trim($_POST['subject'] ?? '');
@@ -22,12 +27,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $notice = "Please enter a valid email address.";
             $notice_type = "error";
         } else {
-            $conn = new mysqli("localhost", "root", "", "user");
-            if ($conn->connect_error) {
+            define('ANTICKETS_LAZY_DB', true);
+            require_once __DIR__ . '/includes/config.php';
+            $conn = antickets_db_connect(false);
+            if (!$conn || $conn->connect_error) {
                 $notice = "Could not send message right now. Please try again.";
                 $notice_type = "error";
             } else {
-                $conn->set_charset("utf8mb4");
                 $stmt = $conn->prepare("INSERT INTO support_messages (name, email, subject, message, status) VALUES (?, ?, ?, ?, 'Open')");
                 $stmt->bind_param("ssss", $name, $email, $subject, $message);
                 if ($stmt->execute()) {
@@ -44,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $notice = "Please fill in all required fields.";
         $notice_type = "error";
+    }
     }
 }
 
@@ -130,7 +137,7 @@ $events_link = 'event.php';
         .logo img { width: 160px; height: 58px; object-fit: contain; }
 
         .nav-links { display: flex; align-items: center; gap: 34px; margin-left: auto; }
-        .nav-link { color: #E7EAF1; font-size: 12px; font-weight: 700; letter-spacing: 1px; padding: 12px 0; transition: color .2s; }
+        .nav-link { color: #E7EAF1; font-size: 12px; font-weight: 700; letter-spacing: 1px; min-height: 44px; display: inline-flex; align-items: center; padding: 10px 0; transition: color 160ms ease; }
         .nav-link:hover { color: white; }
 
         .nav-actions { display: flex; align-items: center; gap: 16px; }
@@ -138,14 +145,17 @@ $events_link = 'event.php';
             display: inline-flex;
             align-items: center;
             gap: 9px;
-            padding: 12px 18px;
+            min-height: 44px;
+            padding: 10px 18px;
             border-radius: 8px;
             background: var(--yellow);
             color: var(--navy);
             font-size: 12px;
             font-weight: 800;
             white-space: nowrap;
+            transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
         }
+        .login-btn:active { transform: scale(0.97); }
 
         /* Title / Breadcrumb Bar */
         .title-bar {
@@ -164,8 +174,10 @@ $events_link = 'event.php';
         }
 
         .back-btn {
-            width: 40px;
-            height: 40px;
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+            min-height: 44px;
             border-radius: 50%;
             background: white;
             border: 1px solid var(--border);
@@ -173,10 +185,11 @@ $events_link = 'event.php';
             align-items: center;
             justify-content: center;
             color: var(--navy);
-            transition: .2s;
+            transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease, border-color 160ms ease;
         }
 
         .back-btn:hover { background: var(--red); color: white; border-color: var(--red); }
+        .back-btn:active { transform: scale(0.97); }
 
         .title-inner h1 {
             font-family: "Lora", serif;
@@ -339,11 +352,11 @@ $events_link = 'event.php';
             border: 1px solid var(--border);
             border-radius: 8px;
             background: var(--background);
-            font-size: 13px;
+            font-size: 16px;
             font-weight: 600;
             color: var(--navy);
             outline: none;
-            transition: border-color 0.2s, background 0.2s;
+            transition: border-color 160ms ease, background-color 160ms ease;
         }
 
         textarea.form-control {
@@ -366,7 +379,7 @@ $events_link = 'event.php';
             font-weight: 800;
             letter-spacing: 1px;
             text-transform: uppercase;
-            transition: background 0.2s, transform 0.2s;
+            transition: background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -374,6 +387,7 @@ $events_link = 'event.php';
         }
 
         .btn-submit:hover { background: var(--red-dark); transform: translateY(-1px); }
+        .btn-submit:active { transform: scale(0.97); }
 
         /* Footer */
         .footer {
@@ -422,11 +436,19 @@ $events_link = 'event.php';
         }
 
         @media (max-width: 768px) {
-            .navbar-inner { flex-direction: column; padding: 14px 20px; }
+            .navbar-inner { flex-direction: column; padding: 14px 20px; gap: 12px; }
             .nav-links { margin-left: 0; }
             .main-container { padding: 30px 20px; }
             .footer-inner { flex-direction: column; text-align: center; }
             .footer-links { justify-content: center; gap: 16px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+            }
         }
     </style>
 </head>
@@ -437,7 +459,7 @@ $events_link = 'event.php';
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_link; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS" width="160" height="58">
             </a>
 
             <nav class="nav-links">
@@ -457,7 +479,7 @@ $events_link = 'event.php';
     <!-- Title / Breadcrumb Bar -->
     <div class="title-bar">
         <div class="title-inner">
-            <a href="<?php echo $home_link; ?>" class="back-btn" title="Back to Home">
+            <a href="<?php echo $home_link; ?>" class="back-btn" title="Back to Home" aria-label="Back to Home">
                 <i class="fa-solid fa-arrow-left"></i>
             </a>
             <h1>Contact Support</h1>
@@ -513,6 +535,7 @@ $events_link = 'event.php';
                 <?php endif; ?>
 
                 <form method="POST">
+                    <?php echo antickets_csrf_field(); ?>
 
                     <div class="form-group">
                         <label for="name">Name</label>
@@ -548,7 +571,7 @@ $events_link = 'event.php';
     <footer class="footer">
         <div class="footer-inner">
             <a href="<?php echo $home_link; ?>" class="footer-brand">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS" width="160" height="58">
             </a>
             <div class="footer-links">
                 <a href="about.php" class="footer-link">About Us</a>

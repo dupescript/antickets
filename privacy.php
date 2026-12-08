@@ -1,6 +1,7 @@
 <?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 $is_logged_in = isset($_SESSION['username']) || isset($_SESSION['user_id']) || isset($_SESSION['user']);
 
@@ -91,7 +92,7 @@ $events_link = 'event.php';
         .logo img { width: 160px; height: 58px; object-fit: contain; }
 
         .nav-links { display: flex; align-items: center; gap: 34px; margin-left: auto; }
-        .nav-link { color: #E7EAF1; font-size: 12px; font-weight: 700; letter-spacing: 1px; padding: 12px 0; transition: color .2s; }
+        .nav-link { color: #E7EAF1; font-size: 12px; font-weight: 700; letter-spacing: 1px; min-height: 44px; display: inline-flex; align-items: center; padding: 10px 0; transition: color 160ms ease; }
         .nav-link:hover { color: white; }
 
         .nav-actions { display: flex; align-items: center; gap: 16px; }
@@ -99,14 +100,17 @@ $events_link = 'event.php';
             display: inline-flex;
             align-items: center;
             gap: 9px;
-            padding: 12px 18px;
+            min-height: 44px;
+            padding: 10px 18px;
             border-radius: 8px;
             background: var(--yellow);
             color: var(--navy);
             font-size: 12px;
             font-weight: 800;
             white-space: nowrap;
+            transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
         }
+        .login-btn:active { transform: scale(0.97); }
 
         /* Title / Breadcrumb Bar */
         .title-bar {
@@ -125,8 +129,10 @@ $events_link = 'event.php';
         }
 
         .back-btn {
-            width: 40px;
-            height: 40px;
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+            min-height: 44px;
             border-radius: 50%;
             background: white;
             border: 1px solid var(--border);
@@ -134,10 +140,11 @@ $events_link = 'event.php';
             align-items: center;
             justify-content: center;
             color: var(--navy);
-            transition: .2s;
+            transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease, border-color 160ms ease;
         }
 
         .back-btn:hover { background: var(--red); color: white; border-color: var(--red); }
+        .back-btn:active { transform: scale(0.97); }
 
         .title-inner h1 {
             font-family: "Lora", serif;
@@ -149,7 +156,7 @@ $events_link = 'event.php';
         .main-container {
             flex: 1;
             width: 100%;
-            max-width: 1000px;
+            max-width: 820px;
             margin: 0 auto;
             padding: 50px 30px 80px;
             display: flex;
@@ -197,6 +204,7 @@ $events_link = 'event.php';
             font-size: 14px;
             line-height: 1.7;
             color: var(--muted);
+            max-width: 68ch;
         }
 
         .policy-list {
@@ -205,6 +213,7 @@ $events_link = 'event.php';
             line-height: 1.7;
             color: var(--navy);
             font-weight: 600;
+            max-width: 68ch;
         }
 
         /* Footer */
@@ -249,13 +258,21 @@ $events_link = 'event.php';
         .footer-link:hover { color: var(--yellow); }
 
         @media (max-width: 768px) {
-            .navbar-inner { flex-direction: column; padding: 14px 20px; }
+            .navbar-inner { flex-direction: column; padding: 14px 20px; gap: 12px; }
             .nav-links { margin-left: 0; }
             .main-container { padding: 30px 20px; }
-            .policy-card { padding: 30px 24px 30px 72px; }
-            .card-icon { left: 20px; top: 30px; width: 36px; height: 36px; font-size: 16px; }
+            .policy-card { padding: 22px 20px; }
+            .card-icon { position: static; margin-bottom: 4px; width: 38px; height: 38px; font-size: 16px; }
             .footer-inner { flex-direction: column; text-align: center; }
             .footer-links { justify-content: center; gap: 16px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+            }
         }
     </style>
 </head>
@@ -266,7 +283,7 @@ $events_link = 'event.php';
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_link; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS" width="160" height="58">
             </a>
 
             <nav class="nav-links">
@@ -286,7 +303,7 @@ $events_link = 'event.php';
     <!-- Title / Breadcrumb Bar -->
     <div class="title-bar">
         <div class="title-inner">
-            <a href="<?php echo $home_link; ?>" class="back-btn" title="Back to Home">
+            <a href="<?php echo $home_link; ?>" class="back-btn" title="Back to Home" aria-label="Back to Home">
                 <i class="fa-solid fa-arrow-left"></i>
             </a>
             <h1>Privacy & Policy</h1>
@@ -370,7 +387,7 @@ $events_link = 'event.php';
     <footer class="footer">
         <div class="footer-inner">
             <a href="<?php echo $home_link; ?>" class="footer-brand">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS" width="160" height="58">
             </a>
             <div class="footer-links">
                 <a href="about.php" class="footer-link">About Us</a>

@@ -1,6 +1,7 @@
-﻿<?php
+<?php
 ob_start();
-session_start();
+require_once __DIR__ . '/includes/session.php';
+antickets_session_start();
 
 date_default_timezone_set("Asia/Manila");
 
@@ -25,7 +26,7 @@ $t = $_SESSION['last_ticket'] ?? [
 $payment_status = $t['payment_status'] ?? 'Paid';
 $is_pending_payment = strcasecmp($payment_status, 'Pending') === 0;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_email'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_email']) && antickets_verify_csrf()) {
     $_SESSION['last_ticket']['email_confirmed'] = true;
     $t['email_confirmed'] = true;
 }
@@ -411,7 +412,7 @@ $events_link = 'event.php';
     <header class="navbar">
         <div class="navbar-inner">
             <a href="<?php echo $home_link; ?>" class="logo">
-                <img src="antickets_logo.png" alt="ANTICKETS">
+                <img src="assets/images/antickets_logo.png" alt="ANTICKETS">
             </a>
 
             <nav class="nav-links">
@@ -542,6 +543,7 @@ $events_link = 'event.php';
             <h3 style="margin:0 0 8px;font-size:18px;color:#102A43;"><i class="fa-solid fa-envelope-circle-check"></i> Confirm your email before printing</h3>
             <p style="margin:0 0 12px;font-size:14px;line-height:1.7;">A confirmation email should be sent to <strong><?php echo e($t['email']); ?></strong>. Please confirm your email first, then you can print/save your e-ticket.</p>
             <form method="POST" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <?php echo antickets_csrf_field(); ?>
                 <button type="submit" name="confirm_email" value="1" style="background:#102A43;color:#fff;border:none;padding:12px 16px;border-radius:8px;font-weight:700;cursor:pointer;">I have confirmed my email</button>
                 <span style="font-size:12px;color:#627D98;">(Email delivery depends on SMTP setup.)</span>
             </form>
